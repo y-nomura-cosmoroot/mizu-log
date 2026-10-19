@@ -7,7 +7,7 @@ export const GOAL_ML = 2000;
 export const QUICK_AMOUNTS = [50, 100, 150, 200];
 
 /** 自由入力の初期値 */
-export const DEFAULT_CUSTOM_ML = 500;
+export const DEFAULT_CUSTOM_ML = 250;
 
 /** localStorage キー */
 export const STORAGE_KEY = "mizu-log";
