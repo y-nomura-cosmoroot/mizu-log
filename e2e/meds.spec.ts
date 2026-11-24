@@ -58,6 +58,9 @@ test.describe("おくすり: マスタ編集・チェック・アラート", () 
     await page.getByTestId("drank-btn-昼").click();
     await page.getByTestId("drank-btn-晩").click();
     await expect(page.getByTestId("meds-progress")).toHaveText("3 / 3 かんりょう");
+    // 「のんだ！」の位置に、チェック時に選んでいた時（T0=15時）が出る
+    await expect(page.getByTestId("drank-btn-朝")).toHaveCount(0);
+    await expect(page.getByTestId("timing-taken-朝")).toHaveText("15時にのんだ");
 
     // homeのバナーが消える
     await page.getByTestId("nav-home").click();
@@ -74,6 +77,9 @@ test.describe("おくすり: マスタ編集・チェック・アラート", () 
     await page.getByTestId("nav-meds").click();
     await page.getByTestId("timing-check-朝").click();
     await expect(page.getByTestId("meds-progress")).toHaveText("2 / 3 かんりょう");
+    // 解除すると時の表示が消えて「のんだ！」に戻る
+    await expect(page.getByTestId("timing-taken-朝")).toHaveCount(0);
+    await expect(page.getByTestId("drank-btn-朝")).toBeVisible();
     await page.getByTestId("nav-home").click();
     await expect(page.getByTestId("med-alert-banner")).toBeVisible();
     await expect(page.getByTestId("med-alert-banner")).toContainText("朝 がまだです");
@@ -154,12 +160,15 @@ test.describe("おくすり: マスタ編集・チェック・アラート", () 
     await expect(page.getByTestId("drank-btn-昼")).toHaveCount(0);
     await expect(page.getByTestId("timing-check-昼")).toBeVisible();
     await expect(page.getByTestId("timing-check-昼")).toHaveText("✓");
+    // 対象外の日でもチェック済みなら飲んだ時は出す
+    await expect(page.getByTestId("timing-taken-昼")).toHaveText("15時にのんだ");
 
     // ✓ で解除 → 未チェックかつ対象外なのでボタンは何も出ない。分母は 朝・晩 の2つ
     await page.getByTestId("timing-check-昼").click();
     await expect(lunchRow).toHaveAttribute("data-inactive", "true");
     await expect(page.getByTestId("timing-check-昼")).toHaveCount(0);
     await expect(page.getByTestId("drank-btn-昼")).toHaveCount(0);
+    await expect(page.getByTestId("timing-taken-昼")).toHaveCount(0);
     await expect(page.getByTestId("meds-progress")).toHaveText("0 / 2 かんりょう");
 
     // home: バナーは 朝・晩 だけ（昼は飲み忘れ判定から外れる）

@@ -72,6 +72,29 @@
   cursor: pointer;
 }
 
+/* チェック済み: 「のんだ！」の位置に飲んだ時を大きく出す（数値だけ大きく、単位「時」は小さく） */
+.taken {
+  display: flex;
+  align-items: baseline;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.takenNum {
+  font-size: var(--fs-22);
+  font-weight: var(--fw-black);
+  color: var(--c-primary-700);
+}
+
+.takenUnit {
+  font-size: var(--fs-14);
+}
+
+.takenLabel {
+  font-size: var(--fs-12);
+  color: var(--c-muted-500);
+}
+
 /* 曜日対象外の日: 薄色にする（isChecked より後に書いて勝たせる） */
 .row[data-inactive="true"] {
   background: var(--c-surface-dim);
@@ -80,7 +103,8 @@
 }
 
 .row[data-inactive="true"] .title,
-.row[data-inactive="true"] .meds {
+.row[data-inactive="true"] .meds,
+.row[data-inactive="true"] .takenNum {
   color: var(--c-muted-600);
 }
 

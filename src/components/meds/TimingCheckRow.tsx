@@ -33,7 +33,9 @@ export default function TimingCheckRow({
   const movedTiming = useUiStore((s) => s.movedTiming);
 
   const name = timing.name;
-  const checked = (medChecks[viewDate] ?? {})[name] != null;
+  // チェック時に選んでいた時（0〜23）。0時も正当な値なので != null で判定する
+  const takenHour = (medChecks[viewDate] ?? {})[name];
+  const checked = takenHour != null;
   const toggle = () => toggleMedCheck(viewDate, name, selHour);
   const canToggle = !inactive || checked;
   // 毎日飲むタイミングはチップを出さない（全部ONで情報が無く、行が長くなるだけのため）
@@ -80,6 +82,16 @@ export default function TimingCheckRow({
           >
             のんだ！
           </button>
+        )}
+        {/* チェック済みなら「のんだ！」の位置に飲んだ時を出す（表示のみ。解除は左の ✓ で行う） */}
+        {checked && (
+          <div data-testid={`timing-taken-${name}`} className={styles.taken}>
+            <b className={styles.takenNum}>
+              {takenHour}
+              <span className={styles.takenUnit}>時</span>
+            </b>
+            <span className={styles.takenLabel}>にのんだ</span>
+          </div>
         )}
       </div>
 
