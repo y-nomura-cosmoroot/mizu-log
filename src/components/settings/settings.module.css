@@ -1,0 +1,6 @@
+/* せっていタブのパネルで共有する見出し（meds/meds.module.css の .sectionLabel と同じ見た目） */
+.sectionLabel {
+  font-size: var(--fs-13);
+  font-weight: var(--fw-bold);
+  color: var(--c-muted-500);
+}

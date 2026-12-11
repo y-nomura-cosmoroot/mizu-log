@@ -44,6 +44,23 @@ paths:
 - `[data-testid]` をCSSセレクタに使わない。data 属性の名前・値は E2E が参照するため変えない
 - 同一詳細度のセレクタは記述順で勝敗が決まる（例: `.hourChip[data-selected="true"]` は基本の `.hourChip` の後に、TimingMasterCard の曜日チップは `[data-on="true"]` を `[data-on="false"]` の後に書く）
 
+## 固定のボトムナビに隠れないよう自動スクロールする
+
+ボトムナビは `position: fixed`（高さ 92px + `--inset-bottom`）で本文の下端に重なる。
+後から出てくる要素（確認欄など）のボタンを見せるためにスクロールするときは:
+
+- 要素に `scroll-margin-bottom: calc(92px + var(--inset-bottom))` を付ける
+- **`scrollIntoView({ block: "nearest" })` は使わない**。Chrome は要素そのものが画面内にあると `scroll-margin` を数えずに
+  「見えている」と判断して動かない（Android の WebView でも PC の Chrome でも。2026-12 に BackupPanel で発生）
+- 隠れるかを自分で判定して、隠れるときだけ `block: "end"` で送る（[BackupPanel.tsx](../../src/components/settings/BackupPanel.tsx) の `useEffect`）
+
+```tsx
+const navSpace = parseFloat(getComputedStyle(el).scrollMarginBottom) || 0;
+if (el.getBoundingClientRect().bottom + navSpace > window.innerHeight) {
+  el.scrollIntoView({ block: "end", behavior: "smooth" });
+}
+```
+
 ## @keyframes の置き場所（重要・事故歴あり）
 
 **keyframes は必ず、それを `animation:` で参照する `*.module.css` の中に置く**。
@@ -59,7 +76,9 @@ keyframes をモジュールから参照すると名前が一致せず**アニ�
 
 ## 視覚回帰（見た目を変えたら必ず）
 
-- `npx playwright test --project=visual` — 21ショットをベースラインとピクセル比較（`maxDiffPixels: 0`）
+- `npx playwright test --project=visual` — 25ショットをベースラインとピクセル比較（`maxDiffPixels: 0`）。`meds-master-reminders` と `settings-android` は `enableAndroidUi`（e2e/helpers.ts）で Android 専用の画面を出して撮る
+- ボトムナビ（全ショットに写る）を変えると全ショットが差分になる。更新前に、差分が変えた場所だけかを確かめる
+  （`test-results/` の `*-actual.png` と `*-expected.png` を Pillow の `ImageChops.difference(...).getbbox()` で比べると、差分の範囲が座標で出る）
 - **意図した見た目の変更**をしたら、ユーザの目視OK後に `npx playwright test --project=visual --update-snapshots` でベースラインを更新し、PNGの差分もコミットに含める
 - ベースライン（`e2e/__screenshots__/`）は **Windowsローカル専用**。別OSで `--update-snapshots` しない（全ショットが差分になる）
 - 撮影対象を増やすときは `e2e/visual.spec.ts` に追加（シードは `e2e/visual-helpers.ts`。localStorage `{state, version:3}` エンベロープ直接注入方式。version は `useAppStore` の `PERSIST_VERSION` に合わせる）。`openSeeded` は `Math.random` を固定するため、助言バブルの文言は決定的（ランダム文言でショットが揺れない）

@@ -14,6 +14,24 @@ export function makeTiming(name: string, weekdays: readonly Weekday[] = ALL_WEEK
   return { name, weekdays: [...weekdays] };
 }
 
+/** 通知設定を外したタイミング（なし = reminder キー自体を持たない。元のオブジェクトは変えない） */
+export function withoutReminder(t: Timing): Timing {
+  const copy: Timing = { ...t };
+  delete copy.reminder;
+  return copy;
+}
+
+/**
+ * 「◯をのんでから N 時間後」の基準タイミングが一覧に無い通知設定を外す
+ * （基準を削除したとき・読み込んだデータが壊れていたとき用。冪等）
+ */
+export function clearDanglingReminders(timings: Timing[]): Timing[] {
+  const names = new Set(timings.map((t) => t.name));
+  return timings.map((t) =>
+    t.reminder?.kind === "after" && !names.has(t.reminder.base) ? withoutReminder(t) : t
+  );
+}
+
 /** 名前だけの配列（Reactキー・薬タグ・sortMedicines用） */
 export function timingNames(timings: Timing[]): string[] {
   return timings.map((t) => t.name);

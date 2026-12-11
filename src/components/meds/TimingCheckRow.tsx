@@ -1,7 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { ALL_WEEKDAYS, WEEKDAY_ORDER } from "@/lib/constants";
-import { WEEKDAY_LABELS, getRecordDate, weekdayIndexOf } from "@/lib/time";
+import { reminderSummary } from "@/lib/reminders";
+import { WEEKDAY_LABELS, getRecordDate, targetMinute, weekdayIndexOf } from "@/lib/time";
+import { showAndroidUi } from "@/native/buildTarget";
 import { useAppStore } from "@/stores/useAppStore";
 import { useUiStore } from "@/stores/useUiStore";
 import type { Timing } from "@/types/records";
@@ -27,7 +30,12 @@ export default function TimingCheckRow({
 }) {
   const medicines = useAppStore((s) => s.medicines);
   const medChecks = useAppStore((s) => s.medChecks);
+  const medCheckMinutes = useAppStore((s) => s.medCheckMinutes);
+  const timings = useAppStore((s) => s.timings);
   const toggleMedCheck = useAppStore((s) => s.toggleMedCheck);
+  // 通知は Android 版だけなので、おしらせの時刻も Android 版だけに出す（Web では dev/E2E のフラグがあるときだけ）。
+  // MedsTab はハイドレーション後にしか描画されないので、初回描画で localStorage を読んでよい
+  const [androidUi] = useState(showAndroidUi);
   const viewDate = useUiStore((s) => s.viewDate);
   const selHour = useUiStore((s) => s.selHour);
   const movedTiming = useUiStore((s) => s.movedTiming);
@@ -36,12 +44,19 @@ export default function TimingCheckRow({
   // チェック時に選んでいた時（0〜23）。0時も正当な値なので != null で判定する
   const takenHour = (medChecks[viewDate] ?? {})[name];
   const checked = takenHour != null;
-  const toggle = () => toggleMedCheck(viewDate, name, selHour);
+  // 分は表示しないが「◯をのんでから N 時間後」の通知時刻に使うので保存する（記録と同じ決め方）
+  const toggle = () =>
+    toggleMedCheck(viewDate, name, selHour, targetMinute(viewDate, selHour, new Date()));
   const canToggle = !inactive || checked;
   // 毎日飲むタイミングはチップを出さない（全部ONで情報が無く、行が長くなるだけのため）
   const everyday = timing.weekdays.length >= ALL_WEEKDAYS.length;
   const viewWeekday = weekdayIndexOf(viewDate);
   const isToday = viewDate === getRecordDate(new Date());
+  // のまない曜日は通知も出ないので表示しない
+  const reminder =
+    androidUi && timing.reminder && !inactive
+      ? reminderSummary(timing.reminder, viewDate, timings, medChecks, medCheckMinutes)
+      : null;
 
   return (
     <div
@@ -111,6 +126,22 @@ export default function TimingCheckRow({
           </>
         )}
       </div>
+
+      {/* 通知の設定（Android 版だけ）。時刻を数字で強調し、「◯をのんでから N 時間後」は根拠として添える */}
+      {reminder && (
+        <div data-testid={`timing-reminder-label-${name}`} className={styles.reminderLine}>
+          <span aria-hidden="true">🔔</span>
+          {reminder.time != null ? (
+            <>
+              <b className={styles.reminderTime}>{reminder.time}</b>
+              <span>に おしらせ</span>
+              {reminder.note && <span className={styles.reminderNote}>（{reminder.note}）</span>}
+            </>
+          ) : (
+            <span>{reminder.note}に おしらせ</span>
+          )}
+        </div>
+      )}
 
       {!everyday && (
         <div className={styles.weekdayChips} role="group" aria-label={`${name}をのむ曜日`}>

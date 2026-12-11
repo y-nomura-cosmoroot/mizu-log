@@ -1,11 +1,13 @@
 import { create } from "zustand";
 import type { IntakeKind, Medicine, RecordDate, RecordKind } from "@/types/records";
+import { backAction } from "@/lib/back";
 import { addMonthsFirst, ymKey } from "@/lib/calendar";
 import { DEFAULT_CUSTOM_ML, TOAST_FIX_MS, TOAST_MS } from "@/lib/constants";
 import { addDays, getRecordDate } from "@/lib/time";
 import type { VitalInput } from "./useAppStore";
 
-export type Tab = "home" | "input" | "meds" | "history";
+/** settings = せってい（通知の状態・きろくのバックアップと復元）。ボトムナビの右端 */
+export type Tab = "home" | "input" | "meds" | "history" | "settings";
 export type HistSub = "water" | "vital" | "meds";
 
 export type SheetState =
@@ -37,7 +39,38 @@ export type CameraSheetState = {
   errorMsg?: string;
 } | null;
 
-const TABS: Tab[] = ["home", "input", "meds", "history"];
+/**
+ * 通知の状態（Android 版の reminderSync が書き、マスタ編集の状態パネルが表示する）。
+ * Web では初期値のまま
+ */
+export type NotifStatus = {
+  /** 通知の許可。prompt = まだ聞ける / denied = 拒否（設定画面からしか戻せない）/ unknown = 未確認 */
+  permission: "granted" | "prompt" | "denied" | "unknown";
+  /** 正確な時刻で予約できるか（できないと数分ずれることがある） */
+  exactAlarm: "granted" | "denied" | "unknown";
+  /** 「おくすりの通知」チャンネルが端末の設定でオフにされている */
+  channelOff: boolean;
+  /** 「おくすりの通知」でいま鳴る音。未確認は null */
+  sound: NotifSound | null;
+  /** 最後の同期で起きたエラー（なければ null） */
+  lastError: string | null;
+};
+
+/**
+ * 通知の音（端末の設定画面で利用者が変えられる）。
+ * silent = 鳴らない / isDefault = 端末の標準の通知音 / title = 実際に鳴る音の名前（読めなければ null）
+ */
+export type NotifSound = { silent: boolean; isDefault: boolean; title: string | null };
+
+const initialNotif: NotifStatus = {
+  permission: "unknown",
+  exactAlarm: "unknown",
+  channelOff: false,
+  sound: null,
+  lastError: null,
+};
+
+const TABS: Tab[] = ["home", "input", "meds", "history", "settings"];
 const SUBS: HistSub[] = ["water", "vital", "meds"];
 
 function writeUrl(tab: Tab, histSub: HistSub) {
@@ -77,6 +110,7 @@ interface UiStore {
   /** rowpopアニメーション対象 */
   movedTiming: string | null;
   movedMedId: string | null;
+  notif: NotifStatus;
 
   /** 初回マウント時: URLと現在時刻からUI状態を初期化 */
   init: (now: Date) => void;
@@ -116,6 +150,17 @@ interface UiStore {
   setNewTiming: (v: string) => void;
   markMovedTiming: (name: string) => void;
   markMovedMed: (id: string) => void;
+  /**
+   * Android の戻るボタン。上にあるものを1つ閉じて true を返す。
+   * 閉じるものが無ければ何もせず false（呼び出し側がアプリを背面へ送る）。順番は lib/back.ts
+   */
+  handleBack: () => boolean;
+  setNotif: (patch: Partial<NotifStatus>) => void;
+  /**
+   * 通知をタップして開いたとき: その通知の記録日のおくすりタブを開き、記録する時間を今の時にそろえる。
+   * 開いていたシート・ポップアップ・マスタ編集は閉じる（すぐ「のんだ！」を押せるように）
+   */
+  openMedsFromNotification: (date: RecordDate, now: Date) => void;
 }
 
 const emptyVitalInput: VitalInput = { temp: "", bpSys: "", bpDia: "", pulse: "", weight: "" };
@@ -146,6 +191,7 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   newTiming: "",
   movedTiming: null,
   movedMedId: null,
+  notif: initialNotif,
 
   init: (now) => {
     let tab: Tab = "home";
@@ -241,5 +287,58 @@ export const useUiStore = create<UiStore>()((set, get) => ({
     clearTimeout(movedMedTimer);
     set({ movedMedId: id });
     movedMedTimer = setTimeout(() => set({ movedMedId: null }), 700);
+  },
+  handleBack: () => {
+    const s = get();
+    const action = backAction({
+      cameraSheetOpen: s.cameraSheet != null,
+      sheetOpen: s.sheet != null,
+      calOpen: s.calOpen,
+      hourDropOpen: s.hourDropOpen,
+      medsMasterMode: s.medsMasterMode,
+      tab: s.tab,
+    });
+    switch (action) {
+      case "closeCameraSheet":
+        s.closeCameraSheet();
+        return true;
+      case "closeSheet":
+        s.closeSheet();
+        return true;
+      case "closeCalendar":
+        s.setCalOpen(false);
+        return true;
+      case "closeHourDrop":
+        s.setHourDropOpen(false);
+        return true;
+      case "exitMasterMode":
+        s.setMedsMasterMode(false);
+        return true;
+      case "goHome":
+        s.setTab("home");
+        return true;
+      case "minimize":
+        return false;
+    }
+  },
+  setNotif: (patch) => set((s) => ({ notif: { ...s.notif, ...patch } })),
+  openMedsFromNotification: (date, now) => {
+    const today = getRecordDate(now);
+    // 未来の記録日は開けない（通知は飲む時刻以降に出るので通常は起きない）
+    const viewDate = date && date <= today ? date : today;
+    set({
+      tab: "meds",
+      viewDate,
+      todayKey: today,
+      selHour: now.getHours(),
+      nowHour: now.getHours(),
+      medsMasterMode: false,
+      sheet: null,
+      cameraSheet: null,
+      calOpen: false,
+      calYM: null,
+      hourDropOpen: false,
+    });
+    writeUrl("meds", get().histSub);
   },
 }));

@@ -1,0 +1,124 @@
+/* きろくのバックアップと復元（せっていタブ） */
+.root {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* 押しやすいように横いっぱいのボタンにする */
+.actionBtn {
+  width: 100%;
+  border: none;
+  background: var(--c-primary-100);
+  color: var(--c-primary-600);
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-14);
+  border-radius: var(--r-12);
+  padding: 12px 14px;
+  cursor: pointer;
+}
+
+.actionBtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.desc {
+  margin: 0;
+  font-size: var(--fs-12);
+  line-height: 1.6;
+  color: var(--c-muted-600);
+}
+
+.warn {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--r-10);
+  background: var(--c-danger-100);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-bold);
+  color: var(--c-danger-600);
+}
+
+/* 復元する前の確認欄 */
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--c-danger-300);
+  border-radius: var(--r-12);
+  /* スクロールで出したとき、下のボトムナビ（.shell の下の余白と同じ高さ）に隠れないようにする */
+  scroll-margin-bottom: calc(92px + var(--inset-bottom));
+}
+
+.confirmTitle {
+  font-size: var(--fs-14);
+  font-weight: var(--fw-bold);
+  color: var(--c-ink);
+}
+
+.summary {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  /* 右の数字は大きく太いので、項目名と文字の下端をそろえる */
+  align-items: baseline;
+  font-size: var(--fs-12-5);
+}
+
+.summary dt {
+  color: var(--c-muted-600);
+}
+
+.summary dd {
+  margin: 0;
+  text-align: right;
+  color: var(--c-ink);
+}
+
+.num {
+  font-size: var(--fs-14);
+  font-weight: var(--fw-bold);
+}
+
+.unit {
+  font-size: var(--fs-11);
+}
+
+.confirmButtons {
+  display: flex;
+  gap: 8px;
+}
+
+.dangerBtn {
+  flex: 1;
+  border: none;
+  background: var(--c-danger-500);
+  color: #fff;
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-14);
+  border-radius: var(--r-10);
+  padding: 10px 14px;
+  cursor: pointer;
+}
+
+.cancelBtn {
+  flex: 1;
+  border: none;
+  background: var(--c-line-soft);
+  color: var(--c-muted-600);
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-14);
+  border-radius: var(--r-10);
+  padding: 10px 14px;
+  cursor: pointer;
+}

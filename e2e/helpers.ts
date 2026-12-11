@@ -6,9 +6,21 @@ import { expect, type Page } from "@playwright/test";
  */
 export const T0 = new Date("2026-08-14T15:00:00+09:00");
 
-/** 時刻を固定してアプリを開き、初期描画を待つ */
+/**
+ * Android 専用の画面（通知設定。カメラボタンは消える）を Web ビルドで出すフラグを立てる。
+ * src/native/buildTarget.ts の FORCE_ANDROID_UI_KEY。アプリを開く（openApp / openSeeded）より前に呼ぶ
+ */
+export async function enableAndroidUi(page: Page) {
+  await page.addInitScript(() => localStorage.setItem("mizu-log.forceAndroidUi", "1"));
+}
+
+/**
+ * 時刻を固定してアプリを開き、初期描画を待つ。
+ * せっていタブでは日付（date-label）が出ないので、どのタブでも出るボトムナビで待つ
+ * （AppShell はハイドレーション後にヘッダー・本文・ナビを同時に描画する）
+ */
 export async function openApp(page: Page, time: Date = T0, path = "/") {
   await page.clock.install({ time });
   await page.goto(path);
-  await expect(page.getByTestId("date-label")).toBeVisible();
+  await expect(page.getByTestId("nav-home")).toBeVisible();
 }

@@ -3,6 +3,7 @@
   margin: 0 auto;
   min-height: 100vh;
   background: linear-gradient(180deg, var(--c-primary-50) 0%, #e6f3fc 100%);
-  padding: 0 0 92px;
+  /* 下はボトムナビの高さ分（Android アプリではナビゲーションバーの高さも足す） */
+  padding: 0 0 calc(92px + var(--inset-bottom));
   position: relative;
 }

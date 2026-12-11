@@ -1,0 +1,21 @@
+diff --git a/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/TimedNotificationPublisher.kt b/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/TimedNotificationPublisher.kt
+index 52def58..c6b6b82 100644
+--- a/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/TimedNotificationPublisher.kt
++++ b/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/TimedNotificationPublisher.kt
+@@ -38,6 +38,16 @@ class TimedNotificationPublisher : BroadcastReceiver() {
+         val storage = NotificationStorage(context)
+         val notificationJson = storage.getSavedNotificationAsJSObject(id.toString())
+         LocalNotificationsPlugin.fireReceived(notificationJson)
++        // mizu-log: Android 16 では、同じアプリの通知が通知欄に残っていると、新しい通知は自動でまとめられて
++        // 音も画面上部の表示も出ない。出す直前にこのアプリの通知を全部消して、通知欄を最新の1件だけにする。
++        // 同じ ID も消す（このプラグインは setOnlyAlertOnce(true) なので、出ている通知の上書きでは鳴らない）
++        try {
++            for (active in notificationManager.activeNotifications) {
++                notificationManager.cancel(active.tag, active.id)
++            }
++        } catch (e: Exception) {
++            Logger.error(Logger.tags("LN"), "Failed to clear previous notifications", e)
++        }
+         notificationManager.notify(id, notification)
+         rescheduleNotificationIfNeeded(context, intent, id)
+         // The notification's record stays in storage after firing (matching the

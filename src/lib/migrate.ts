@@ -14,21 +14,32 @@
  * - v2: dose → doseAmount + doseUnit。記録日は14時起点（0〜13時の記録は recordDate の翌暦日の recordedAt を持つ）
  * - v3: 記録日=暦日（recordDate は recordedAt の暦日部分と常に一致）。timings が {name, weekdays} に。
  *       medChecks の 0〜13時のチェックは翌暦日へ移動
+ *   v3 のまま追加（項目を足しただけなので version は上げない。欠けていれば正規化で補う）:
+ *   - Timing.reminder（通知設定。任意。不正値・基準が無い after は外す）
+ *   - medCheckMinutes（チェックした分。欠損は {}）
  */
 import type {
   AppData,
   DoseUnit,
   FlagRecord,
   IntakeRecord,
+  MedCheckMinutes,
   MedChecks,
   Medicine,
   Timing,
+  TimingReminder,
   VitalRecord,
   Weekday,
 } from "@/types/records";
-import { ALL_WEEKDAYS, DEFAULT_TIMINGS, DOSE_UNITS } from "./constants";
+import {
+  ALL_WEEKDAYS,
+  DEFAULT_TIMINGS,
+  DOSE_UNITS,
+  REMINDER_AFTER_HOURS_MAX,
+  REMINDER_AFTER_HOURS_MIN,
+} from "./constants";
 import { newId } from "./id";
-import { makeTiming, parseDoseText } from "./meds";
+import { clearDanglingReminders, makeTiming, parseDoseText } from "./meds";
 import { addDays } from "./time";
 
 export const PERSIST_VERSION = 3;
@@ -52,6 +63,18 @@ function isWeekday(v: unknown): v is Weekday {
 
 function isHour(v: unknown): v is number {
   return Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 23;
+}
+
+function isMinute(v: unknown): v is number {
+  return Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 59;
+}
+
+function isAfterHours(v: unknown): v is number {
+  return (
+    Number.isInteger(v) &&
+    (v as number) >= REMINDER_AFTER_HOURS_MIN &&
+    (v as number) <= REMINDER_AFTER_HOURS_MAX
+  );
 }
 
 /** 文字列化。JSON 由来でも toString が壊れたオブジェクトは変換で throw しうるので握って "" にする */
@@ -84,8 +107,25 @@ export function initialAppData(): AppData {
     vitals: [],
     flags: [],
     medChecks: {},
+    medCheckMinutes: {},
     timings: DEFAULT_TIMINGS.map((n) => makeTiming(n)),
     medicines: [],
+  };
+}
+
+/**
+ * AppData のキーだけを取り出す（store の関数や hasHydrated を保存・退避・書き出ししないため）。
+ * AppData にキーを足したらここにも足す（persist の partialize もこれを使う）
+ */
+export function pickAppData(s: AppData): AppData {
+  return {
+    intakes: s.intakes,
+    vitals: s.vitals,
+    flags: s.flags,
+    medChecks: s.medChecks,
+    medCheckMinutes: s.medCheckMinutes,
+    timings: s.timings,
+    medicines: s.medicines,
   };
 }
 
@@ -100,16 +140,45 @@ export function normalizeWeekdays(v: unknown): Weekday[] {
   return days.length ? days : [...ALL_WEEKDAYS];
 }
 
-/** 旧形式の文字列 → 全曜日のタイミング、オブジェクト → weekdays 整形。名前は書き換えない */
+/**
+ * 通知設定を整形する。不正値は undefined（= 通知なし）。throw しない。
+ * - time: 時 0..23・分 0..59 の整数
+ * - after: 自分以外の空でない base と、整数の時間（REMINDER_AFTER_HOURS_MIN..MAX）。
+ *   base が一覧に存在するかは normalizeTimings 側で見る
+ */
+export function normalizeReminder(v: unknown, selfName: string): TimingReminder | undefined {
+  if (!isPlainObject(v)) return undefined;
+  if (v.kind === "time") {
+    return isHour(v.hour) && isMinute(v.minute)
+      ? { kind: "time", hour: v.hour, minute: v.minute }
+      : undefined;
+  }
+  if (v.kind === "after") {
+    return typeof v.base === "string" && v.base !== "" && v.base !== selfName && isAfterHours(v.hours)
+      ? { kind: "after", base: v.base, hours: v.hours }
+      : undefined;
+  }
+  return undefined;
+}
+
+/**
+ * 旧形式の文字列 → 全曜日のタイミング、オブジェクト → weekdays・通知設定を整形。名前は書き換えない。
+ * 通知設定が無い/不正なら reminder キー自体を付けない（{name, weekdays} のまま）
+ */
 export function normalizeTiming(v: unknown): Timing | null {
   if (typeof v === "string") return v ? makeTiming(v) : null;
   if (isPlainObject(v) && typeof v.name === "string" && v.name) {
-    return { name: v.name, weekdays: normalizeWeekdays(v.weekdays) };
+    const t: Timing = { name: v.name, weekdays: normalizeWeekdays(v.weekdays) };
+    const reminder = normalizeReminder(v.reminder, v.name);
+    return reminder ? { ...t, reminder } : t;
   }
   return null;
 }
 
-/** 非配列（キー欠損）→ 初期タイミング。配列 → 各要素を整形し名前重複は先勝ち。`[]` は `[]` のまま */
+/**
+ * 非配列（キー欠損）→ 初期タイミング。配列 → 各要素を整形し名前重複は先勝ち。`[]` は `[]` のまま。
+ * 最後に、基準のタイミングが一覧に無い「◯をのんでから N 時間後」を外す
+ */
 export function normalizeTimings(v: unknown): Timing[] {
   if (!Array.isArray(v)) return DEFAULT_TIMINGS.map((n) => makeTiming(n));
   const seen = new Set<string>();
@@ -121,7 +190,7 @@ export function normalizeTimings(v: unknown): Timing[] {
       out.push(t);
     }
   }
-  return out;
+  return clearDanglingReminders(out);
 }
 
 // ---------------------------------------------------------------------------
@@ -129,7 +198,7 @@ export function normalizeTimings(v: unknown): Timing[] {
 // ---------------------------------------------------------------------------
 
 /**
- * 欠損キーを既定値で埋め、timings を {name, weekdays} に揃える。
+ * 欠損キーを既定値で埋め、timings を {name, weekdays, reminder?} に揃える。
  * レコードの内容は検査しない（1件も捨てない）。配列中のオブジェクトでない要素だけ除く。
  * 日付2項目だけは文字列に揃える（欠けていると hourOf() の slice が描画中に throw するため）
  */
@@ -150,6 +219,9 @@ export function healAppData(raw: unknown): AppData {
     vitals: dated<VitalRecord>(raw.vitals),
     flags: dated<FlagRecord>(raw.flags),
     medChecks: isPlainObject(raw.medChecks) ? (raw.medChecks as MedChecks) : {},
+    medCheckMinutes: isPlainObject(raw.medCheckMinutes)
+      ? (raw.medCheckMinutes as MedCheckMinutes)
+      : {},
     timings: normalizeTimings(raw.timings),
     medicines: objs<Medicine>(raw.medicines),
   };
@@ -236,6 +308,21 @@ export function normalizeMedChecks(v: unknown): MedChecks {
   return out;
 }
 
+/** 分は整数 0..59 のみ残す。空になった日は除く */
+export function normalizeMedCheckMinutes(v: unknown): MedCheckMinutes {
+  if (!isPlainObject(v)) return {};
+  const out: MedCheckMinutes = {};
+  for (const [date, day] of Object.entries(v)) {
+    if (!isPlainObject(day)) continue;
+    const entries: Record<string, number> = {};
+    for (const [timing, minute] of Object.entries(day)) {
+      if (isMinute(minute)) entries[timing] = minute;
+    }
+    if (Object.keys(entries).length > 0) out[date] = entries;
+  }
+  return out;
+}
+
 export function normalizeAppData(raw: unknown): AppData {
   if (!isPlainObject(raw)) return initialAppData();
   const list = <T>(v: unknown, f: (x: unknown) => T | null): T[] =>
@@ -245,6 +332,7 @@ export function normalizeAppData(raw: unknown): AppData {
     vitals: list(raw.vitals, normalizeVital),
     flags: list(raw.flags, normalizeFlag),
     medChecks: normalizeMedChecks(raw.medChecks),
+    medCheckMinutes: normalizeMedCheckMinutes(raw.medCheckMinutes),
     timings: normalizeTimings(raw.timings),
     medicines: list(raw.medicines, normalizeMedicine),
   };

@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- デバッグ版だけの名前（main の strings.xml を上書きする）。ホーム画面でリリース版と見分けるため -->
+<resources>
+    <string name="app_name">みずログ(開発)</string>
+    <string name="title_activity_main">みずログ(開発)</string>
+</resources>

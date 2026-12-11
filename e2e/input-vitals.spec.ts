@@ -48,7 +48,8 @@ test.describe("バイタル入力・便・食事", () => {
     await page.getByTestId("vital-pulse").fill("76");
     await page.getByTestId("vital-save").click();
 
-    await expect(page.getByTestId("toast")).toHaveText("バイタルをきろくしました");
+    // 先頭に記録した時刻が付く（T0=15:00）
+    await expect(page.getByTestId("toast")).toHaveText("15:00 に バイタルをきろくしました");
     // 直近表示（体温・血圧・脈拍の3項目分）と入力クリア
     await expect(page.getByText("15時の記録")).toHaveCount(3);
     await expect(page.getByTestId("vital-temp-select")).toHaveValue("");

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">みずログ</string>
+    <string name="title_activity_main">みずログ</string>
+    <string name="package_name">jp.ynomura.mizulog</string>
+    <string name="custom_url_scheme">jp.ynomura.mizulog</string>
+</resources>

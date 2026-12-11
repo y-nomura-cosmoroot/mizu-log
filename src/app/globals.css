@@ -105,6 +105,15 @@
   --sh-alert: 0 4px 14px rgba(194, 69, 58, 0.18);
   --sh-ok: 0 4px 14px rgba(46, 125, 79, 0.16);
   --sh-sheet: 0 -6px 30px rgba(20, 50, 70, 0.2);
+
+  /*
+   * システムバー（上のステータスバー・下のナビゲーションバー）に重ならないための余白。
+   * Android アプリでは Capacitor の SystemBars（insetsHandling: "css"）が --safe-area-inset-* を渡す。
+   * Web では env()（viewport-fit=cover でない限り 0）なので見た目は変わらない。
+   * 使う場所: Header 上、BottomNav 下、.shell 下、.sheet 下、Toast の bottom
+   */
+  --inset-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --inset-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
 }
 
 body {

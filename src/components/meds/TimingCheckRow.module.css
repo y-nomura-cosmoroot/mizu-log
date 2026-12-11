@@ -136,6 +136,26 @@
   color: var(--c-primary-700);
 }
 
+/* 通知の設定（Android 版だけ）。🔔 8:00 に おしらせ（…） */
+.reminderLine {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: var(--fs-12);
+  color: var(--c-muted-600);
+}
+
+.reminderTime {
+  font-size: var(--fs-15);
+  font-weight: var(--fw-black);
+  color: var(--c-primary-700);
+}
+
+.reminderNote {
+  font-size: var(--fs-11);
+}
+
 /* マスタと同じ曜日チップ（表示のみで押せない） */
 .weekdayChips {
   display: grid;

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Noto_Sans_JP } from "next/font/google";
+import { IS_ANDROID_BUILD } from "@/native/buildTarget";
 import "./globals.css";
 
 const notoSansJp = Noto_Sans_JP({
@@ -20,6 +21,9 @@ export const viewport: Viewport = {
   // スマホで入力欄フォーカス時の自動ズーム（フォーカスを外しても戻らない）を防ぐ
   maximumScale: 1,
   userScalable: false,
+  // Android アプリは画面の端まで描画する（システムバーとの余白は globals.css の --inset-* で取る）。
+  // Web では付けない（iPhone の Safari で余白の出方が変わるため）
+  ...(IS_ANDROID_BUILD ? { viewportFit: "cover" as const } : {}),
 };
 
 export default function RootLayout({

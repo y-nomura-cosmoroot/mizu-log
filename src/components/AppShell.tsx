@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { IS_ANDROID_BUILD, SHOW_CAMERA_OCR } from "@/native/buildTarget";
 import { useAppStore } from "@/stores/useAppStore";
 import { useUiStore } from "@/stores/useUiStore";
 import Header from "./Header";
@@ -10,9 +11,11 @@ import HomeTab from "./home/HomeTab";
 import InputTab from "./input/InputTab";
 import MedsTab from "./meds/MedsTab";
 import HistoryTab from "./history/HistoryTab";
+import SettingsTab from "./settings/SettingsTab";
 import EditSheet from "./sheets/EditSheet";
 import CameraAddMedicineSheet from "./sheets/CameraAddMedicineSheet";
 import DrugNameDatalist from "./meds/DrugNameDatalist";
+import NativeBridge from "./NativeBridge";
 import styles from "./AppShell.module.css";
 
 /** 日付跨ぎの再計算間隔 */
@@ -53,11 +56,14 @@ export default function AppShell() {
           {tab === "input" && <InputTab />}
           {tab === "meds" && <MedsTab />}
           {tab === "history" && <HistoryTab />}
+          {tab === "settings" && <SettingsTab />}
           <EditSheet />
-          <CameraAddMedicineSheet />
+          {SHOW_CAMERA_OCR && <CameraAddMedicineSheet />}
           <DrugNameDatalist />
           <Toast />
           <BottomNav />
+          {/* 戻るボタン・前面復帰（P5 で通知の同期も）。Android ビルドでだけ置く */}
+          {IS_ANDROID_BUILD && <NativeBridge />}
         </>
       )}
     </div>

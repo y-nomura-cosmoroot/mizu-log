@@ -7,17 +7,20 @@ import type {
   Medicine,
   RecordDate,
   RecordKind,
+  TimingReminder,
   VitalRecord,
   Weekday,
 } from "@/types/records";
 import { STORAGE_KEY } from "@/lib/constants";
 import { newId } from "@/lib/id";
-import { makeTiming } from "@/lib/meds";
+import { clearDanglingReminders, makeTiming, withoutReminder } from "@/lib/meds";
 import {
   PERSIST_VERSION,
   healAppData,
   initialAppData,
   migratePersisted,
+  normalizeReminder,
+  pickAppData,
 } from "@/lib/migrate";
 import { toRecordedAt } from "@/lib/time";
 
@@ -51,14 +54,29 @@ interface AppStore extends AppData {
    */
   retimeRecord: (kind: RecordKind, id: string, h: number, m: number) => void;
 
-  /** チェック済みなら解除、未チェックなら hour でチェック */
-  toggleMedCheck: (date: RecordDate, timing: string, hour: number) => void;
+  /**
+   * チェック済みなら解除、未チェックなら hour（と分）でチェック。
+   * 分は「◯をのんでから N 時間後」の通知時刻にだけ使う（medCheckMinutes）
+   */
+  toggleMedCheck: (date: RecordDate, timing: string, hour: number, minute?: number) => void;
 
   addTiming: (name: string) => void;
+  /** 削除したタイミングを基準にしていた「◯をのんでから N 時間後」も外す */
   removeTiming: (name: string) => void;
   moveTiming: (index: number, delta: number) => void;
   /** 曜日のON/OFF。最後の1曜日は外せない（その場合は状態を変えない） */
   toggleTimingWeekday: (name: string, weekday: Weekday) => void;
+  /**
+   * 通知設定を変える（null = なし）。不正値・自分自身や存在しないタイミングを基準にした after は
+   * 受け付けない（状態を変えない）
+   */
+  setTimingReminder: (name: string, reminder: TimingReminder | null) => void;
+
+  /**
+   * バックアップからの復元: 全データを置き換える。置き換える前の今のデータを
+   * `mizu-log.bak.import` に1回分だけ退避する（前回の退避は上書き）
+   */
+  replaceAll: (data: AppData) => void;
 
   addMedicine: () => void;
   addMedicineWithName: (draft: Pick<Medicine, "name" | "doseAmount" | "doseUnit">) => void;
@@ -82,6 +100,21 @@ function snapshotLegacy(persisted: unknown, version: number): void {
     localStorage.setItem(key, JSON.stringify({ state: persisted, version }));
   } catch {
     // 退避は best effort
+  }
+}
+
+/** 復元で置き換える前のデータの退避先（1回分だけ。UIなし） */
+export const IMPORT_BACKUP_KEY = `${STORAGE_KEY}.bak.import`;
+
+function snapshotBeforeImport(current: AppData): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    localStorage.setItem(
+      IMPORT_BACKUP_KEY,
+      JSON.stringify({ state: current, version: PERSIST_VERSION })
+    );
+  } catch {
+    // 退避は best effort（容量超過などで失敗しても置き換えは続ける）
   }
 }
 
@@ -209,15 +242,21 @@ export const useAppStore = create<AppStore>()(
           };
         }),
 
-      toggleMedCheck: (date, timing, hour) =>
+      toggleMedCheck: (date, timing, hour, minute = 0) =>
         set((s) => {
           const dayChecks = { ...(s.medChecks[date] ?? {}) };
+          const dayMinutes = { ...(s.medCheckMinutes[date] ?? {}) };
           if (dayChecks[timing] != null) {
             delete dayChecks[timing];
+            delete dayMinutes[timing];
           } else {
             dayChecks[timing] = hour;
+            dayMinutes[timing] = minute;
           }
-          return { medChecks: { ...s.medChecks, [date]: dayChecks } };
+          return {
+            medChecks: { ...s.medChecks, [date]: dayChecks },
+            medCheckMinutes: { ...s.medCheckMinutes, [date]: dayMinutes },
+          };
         }),
 
       addTiming: (name) =>
@@ -228,7 +267,8 @@ export const useAppStore = create<AppStore>()(
         }),
       removeTiming: (name) =>
         set((s) => ({
-          timings: s.timings.filter((t) => t.name !== name),
+          // 消したタイミングを基準にしていた「◯をのんでから N 時間後」は通知なしに戻す
+          timings: clearDanglingReminders(s.timings.filter((t) => t.name !== name)),
           // タイミング削除時は薬のタグからも同時に取り除く（モック挙動）
           medicines: s.medicines.map((m) => ({
             ...m,
@@ -255,6 +295,31 @@ export const useAppStore = create<AppStore>()(
             return { ...t, weekdays };
           }),
         })),
+      setTimingReminder: (name, reminder) =>
+        set((s) => {
+          if (!s.timings.some((t) => t.name === name)) return s;
+          let next: TimingReminder | undefined;
+          if (reminder != null) {
+            next = normalizeReminder(reminder, name);
+            if (!next) return s;
+            if (next.kind === "after") {
+              const base = next.base;
+              if (!s.timings.some((t) => t.name === base)) return s;
+            }
+          }
+          return {
+            timings: s.timings.map((t) => {
+              if (t.name !== name) return t;
+              return next ? { ...t, reminder: next } : withoutReminder(t);
+            }),
+          };
+        }),
+
+      replaceAll: (data) =>
+        set((s) => {
+          snapshotBeforeImport(pickAppData(s));
+          return pickAppData(data);
+        }),
 
       addMedicine: () =>
         set((s) => ({
@@ -291,14 +356,7 @@ export const useAppStore = create<AppStore>()(
       name: STORAGE_KEY,
       version: PERSIST_VERSION,
       storage: createJSONStorage(safeLocalStorage),
-      partialize: (s): AppData => ({
-        intakes: s.intakes,
-        vitals: s.vitals,
-        flags: s.flags,
-        medChecks: s.medChecks,
-        timings: s.timings,
-        medicines: s.medicines,
-      }),
+      partialize: (s): AppData => pickAppData(s),
       // 移行ロジックは src/lib/migrate.ts（純粋関数・Vitest対象）。絶対に throw しない
       migrate: (persisted, version) => {
         snapshotLegacy(persisted, version);

@@ -86,6 +86,23 @@ export const ALL_CHECKED_SEED = {
 };
 
 /**
+ * 通知設定の3状態（時刻・なし・◯時間後）を撮るシード（meds-master-reminders 用）。
+ * 朝=8:00、昼=なし、晩=朝をのんでから12時間後、ねる前=21:30
+ */
+export const REMINDER_SEED = {
+  state: {
+    ...SEED_STATE,
+    timings: [
+      { name: "朝", weekdays: ALL_WEEKDAYS, reminder: { kind: "time", hour: 8, minute: 0 } },
+      { name: "昼", weekdays: ALL_WEEKDAYS },
+      { name: "晩", weekdays: ALL_WEEKDAYS, reminder: { kind: "after", base: "朝", hours: 12 } },
+      { name: "ねる前", weekdays: [1, 3, 5], reminder: { kind: "time", hour: 21, minute: 30 } },
+    ],
+  },
+  version: 3,
+};
+
+/**
  * シードを localStorage に注入してからアプリを開く。
  * seed=null でシードなし（空の状態）で開く。
  */

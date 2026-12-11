@@ -13,7 +13,8 @@
   box-sizing: border-box;
   background: #fff;
   border-radius: 24px 24px 0 0;
-  padding: 20px 20px 26px;
+  /* 下は Android アプリのナビゲーションバーの高さも足す（Web では 0） */
+  padding: 20px 20px calc(26px + var(--inset-bottom));
   z-index: 41;
   box-shadow: var(--sh-sheet);
 }

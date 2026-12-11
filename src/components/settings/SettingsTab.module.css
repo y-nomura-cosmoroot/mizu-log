@@ -1,0 +1,7 @@
+/* ヘッダーに日付ナビの行が無いので、上は少し広めにあける */
+.tab {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px 2px;
+}

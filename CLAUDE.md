@@ -12,7 +12,7 @@
 - **mizu-log（みずログ）**: 入院患者が飲水量・尿量・体温・血圧・脈拍・体重・便・食事・内服を記録するモバイルWebアプリ。患者本人が記録し、看護師は同じ端末の画面を閲覧するだけ（専用機能なし）
 - **記録日は暦日**（0:00〜23:59 が1日）。小計帯は8時間×3（0〜7時 / 8〜15時 / 16〜23時）
 - 飲水・尿量は個別記録を全保持し、合計・小計は**表示時に都度計算**（合計値は保存しない）
-- データは **localStorage 単一キー `mizu-log`**（`{state, version}` エンベロープ）。DB・サーバー同期なし、単一端末前提。バックアップ機能は作らない（確定）
+- データは **localStorage 単一キー `mizu-log`**（`{state, version}` エンベロープ）。DB・サーバー同期なし、単一端末前提。バックアップは「せってい」タブの**ファイル（JSON）へのバックアップ・復元だけ**（復元は全データの上書き・マージなし。自動・定期・クラウドのバックアップは作らない。2026-12 確定）
 - Next.js 16 (App Router) + TypeScript + Zustand。スタイルは **globals.css のデザイントークン（CSS変数）+ `@layer` 共通クラス + 各コンポーネント同置の CSS Modules**（Tailwind不使用）。インラインstyleは計算値のCSS変数注入（`--tank-h`・`--beat`）のみ許可。規約は [.claude/rules/styling.md](.claude/rules/styling.md)
 - 検索除け: metaタグ `noindex, nofollow`（layout.tsxのMetadata API）+ robots.txt Disallow。認証なし公開前提
 - **UIの正はデザインモック** `design/mizu-log App.dc.html`（Claude Design出力）。見た目の変更はモックと突き合わせる。**モックは14時起点・曜日なしのまま**（更新しない）。差分は [docs/plans/02](docs/plans/02-mizu-log-implementation.md) の「意図的差分」表が正
@@ -47,7 +47,7 @@
 ## 主要ディレクトリ
 
 - [src/app/](src/app/) — `layout.tsx`（robotsメタ+Noto Sans JP）・`page.tsx`・`robots.ts`・`globals.css`（**:root デザイントークン + @layer 共通クラス** + keyframes）
-- [src/components/](src/components/) — `AppShell.tsx`（タブ+`?tab=`URL同期+ハイドレーションゲート）と共通UI。配下に `home/` `input/` `meds/` `history/` `sheets/`。各コンポーネントの隣に `*.module.css`（履歴3兄弟共有の `history/history.module.css` あり）
+- [src/components/](src/components/) — `AppShell.tsx`（タブ+`?tab=`URL同期+ハイドレーションゲート）と共通UI。配下に `home/` `input/` `meds/` `history/` `sheets/` `settings/`（せっていタブ: 通知パネル・バックアップ）。各コンポーネントの隣に `*.module.css`（履歴3兄弟共有の `history/history.module.css` あり）
 - [src/lib/](src/lib/) — **Reactに依存しない純粋関数のみ**。`time.ts`（記録日・帯・曜日）・`aggregate.ts`（集計）・`meds.ts`（曜日判定含む）・`migrate.ts`（永続データの移行・正規化）・`calendar.ts`・`constants.ts`（GOAL_ML=2000, QUICK_AMOUNTS=[50,100,150,200]）
 - [src/stores/](src/stores/) — `useAppStore.ts`（永続データ、zustand persist **v3**。移行は [src/lib/migrate.ts](src/lib/migrate.ts)（純粋関数・Vitest対象）: v1→v2 薬の量 `dose`→`doseAmount`+`doseUnit` 分割、v2→v3 記録日を暦日へ（`recordDate` を `recordedAt` から再導出、`medChecks` の0〜13時を翌暦日へ、移動先が埋まっていれば元の日に据え置き）+ `timings` に `weekdays`。移行前に生エンベロープを `mizu-log.bak.v<旧version>` へ1回退避）・`useUiStore.ts`（非永続UI状態）
 - [src/types/records.ts](src/types/records.ts) — 全データ型
@@ -66,6 +66,8 @@ npx playwright test --project=chromium   # 機能E2Eのみ
 npx playwright test --project=visual     # 視覚回帰のみ（スクショ比較。意図したUI変更後は --update-snapshots でベースライン更新）
 ```
 
+- Vitest は大文字ドライブ `C:\skillup\mizu-log` から実行する。小文字 `c:` だと全ファイルが `Cannot read properties of undefined (reading 'config')` で落ちる（vitest が2重に読み込まれる）
+
 ## ハマりどころ（要点）
 
 - **日時ロジックは必ず [src/lib/time.ts](src/lib/time.ts) 経由**（`now` を引数で受ける設計）。コンポーネントで `new Date()` から直接記録日や帯を計算しない
@@ -80,6 +82,7 @@ npx playwright test --project=visual     # 視覚回帰のみ（スクショ比�
 - 時間セレクタは `HOURS=[0..23]` の1ブロック。`HOUR_CYCLE`/`hourOrder` は削除済み、時刻ソートは `(a,b)=>a-b`
 - `medChecks` の hour 0 は正当な値。falsy 判定禁止
 - `AppShell` は `visibilitychange` + 60秒間隔で `syncDay` を呼び、開いたまま0時を跨いでも今日を追従
+- `src/app` のルートファイルを改名・削除したら dev サーバーを再起動してもらう。`.next/dev/types/validator.ts` が古いままだと、tsconfig の include 経由で `next build`（Web/E2E・Android とも）の型チェックが落ちる（消すのはユーザの同意を得てから）
 
 ## Plan モード運用
 

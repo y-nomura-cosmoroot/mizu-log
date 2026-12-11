@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { sortMedicines, timingNames } from "@/lib/meds";
+import { SHOW_CAMERA_OCR, showAndroidUi } from "@/native/buildTarget";
 import { useAppStore } from "@/stores/useAppStore";
 import { useUiStore } from "@/stores/useUiStore";
 import MedicineFieldRow from "./MedicineFieldRow";
@@ -17,6 +19,9 @@ export default function MedicineMasterCard() {
   const movedMedId = useUiStore((s) => s.movedMedId);
   const markMovedMed = useUiStore((s) => s.markMovedMed);
   const openCameraSheet = useUiStore((s) => s.openCameraSheet);
+  // dev/E2E で Android の画面を見せるフラグが立っていたら、Android 版と同じくカメラボタンを出さない
+  // （AppShell のハイドレーション後にしか描画されないので、初回描画で localStorage を読んでよい）
+  const [androidUi] = useState(showAndroidUi);
 
   // 薬↔タイミングの紐付けは曜日と無関係なので、マスタの全タイミング名を出す
   const names = timingNames(timings);
@@ -69,13 +74,17 @@ export default function MedicineMasterCard() {
       >
         ＋ おくすりを追加
       </button>
-      <button
-        data-testid="add-medicine-camera"
-        onClick={openCameraSheet}
-        className={styles.cameraAddBtn}
-      >
-        📷 カメラからおくすりを追加
-      </button>
+      {/* OCR はサーバー API を使うので Web 版だけ（Android 版は静的ファイルのみ）。
+          定数 SHOW_CAMERA_OCR を先に書く: Android ビルドでは false && … になりコードごと消える */}
+      {SHOW_CAMERA_OCR && !androidUi && (
+        <button
+          data-testid="add-medicine-camera"
+          onClick={openCameraSheet}
+          className={styles.cameraAddBtn}
+        >
+          📷 カメラからおくすりを追加
+        </button>
+      )}
     </div>
   );
 }

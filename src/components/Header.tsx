@@ -43,8 +43,10 @@ export default function Header() {
   // （viewDateはAppShellのハイドレーションゲート後に必ず設定済み）
   const monthly = tab === "history" && histMonthly;
   const { year, month0 } = ymOf(viewDate);
+  // せっていタブの中身は日付・時間と関係がないので、日付ナビ・時間ナビ・「今日に戻る」を出さない
+  const showDateNav = tab !== "settings";
   // りれきタブには記録する時間の概念がないため時間ナビを出さない
-  const showTimeNav = tab !== "history";
+  const showTimeNav = showDateNav && tab !== "history";
 
   // 「今日か」「いま何時か」は AppShell の毎分tickが更新する store の値を見る。
   // ここで new Date() を読むと、開いたまま時間が過ぎても再レンダリングが起きず表示が古いままになる
@@ -80,7 +82,7 @@ export default function Header() {
 
   return (
     <div className={styles.header}>
-      <div className={styles.brandRow}>
+      <div className={`${styles.brandRow} ${showDateNav ? "" : styles.isSolo}`}>
         <div className={styles.brand}>
           <div className={styles.logoMark} />
           <span className={styles.brandName}>みずログ</span>
@@ -108,7 +110,7 @@ export default function Header() {
               {nowHour}時（いま）に戻る
             </button>
           )}
-          {!monthly && (
+          {showDateNav && !monthly && (
             <button
               data-testid="go-today"
               onClick={() => setViewDate(getRecordDate(new Date()))}
@@ -120,94 +122,96 @@ export default function Header() {
         </div>
       </div>
 
-      <div className={styles.dateRow}>
-        <div className={styles.dateNavGroup}>
-          <button
-            data-testid="prev-day"
-            onClick={monthly ? goPrevMonth : goPrevDay}
-            className={styles.navBtn}
-          >
-            ‹
-          </button>
-          <div className={styles.dateWrap}>
-            <div
-              data-testid="date-label"
-              onClick={() => setCalOpen(!calOpen)}
-              className={styles.dateLabel}
+      {showDateNav && (
+        <div className={styles.dateRow}>
+          <div className={styles.dateNavGroup}>
+            <button
+              data-testid="prev-day"
+              onClick={monthly ? goPrevMonth : goPrevDay}
+              className={styles.navBtn}
             >
-              {monthly ? formatCalendarLabel(year, month0) : formatDateLabel(viewDate)}{" "}
-              <span className={styles.caret}>▾</span>
+              ‹
+            </button>
+            <div className={styles.dateWrap}>
+              <div
+                data-testid="date-label"
+                onClick={() => setCalOpen(!calOpen)}
+                className={styles.dateLabel}
+              >
+                {monthly ? formatCalendarLabel(year, month0) : formatDateLabel(viewDate)}{" "}
+                <span className={styles.caret}>▾</span>
+              </div>
+              {calOpen && (monthly ? <MonthPickerPopup /> : <CalendarPopup />)}
             </div>
-            {calOpen && (monthly ? <MonthPickerPopup /> : <CalendarPopup />)}
-          </div>
-          <button
-            data-testid="next-day"
-            onClick={() => (monthly ? goNextMonth(new Date()) : goNextDay(new Date()))}
-            className={styles.navBtn}
-          >
-            ›
-          </button>
+            <button
+              data-testid="next-day"
+              onClick={() => (monthly ? goNextMonth(new Date()) : goNextDay(new Date()))}
+              className={styles.navBtn}
+            >
+              ›
+            </button>
 
-          {showTimeNav && (
-            <div className={styles.timeNav}>
-              <button
-                data-testid="sel-hour-prev"
-                onClick={() => stepSelHour(-1)}
-                className={styles.stepBtn}
-              >
-                ‹
-              </button>
-              <button
-                data-testid="sel-hour-toggle"
-                onClick={() => setHourDropOpen(!hourDropOpen)}
-                className={`${styles.toggle} ${hourMismatch ? styles.isMismatch : ""}`}
-              >
-                {selHour}時 <span className={styles.toggleCaret}>▾</span>
-              </button>
-              <button
-                data-testid="sel-hour-next"
-                onClick={() => stepSelHour(1)}
-                className={styles.stepBtn}
-              >
-                ›
-              </button>
-            </div>
+            {showTimeNav && (
+              <div className={styles.timeNav}>
+                <button
+                  data-testid="sel-hour-prev"
+                  onClick={() => stepSelHour(-1)}
+                  className={styles.stepBtn}
+                >
+                  ‹
+                </button>
+                <button
+                  data-testid="sel-hour-toggle"
+                  onClick={() => setHourDropOpen(!hourDropOpen)}
+                  className={`${styles.toggle} ${hourMismatch ? styles.isMismatch : ""}`}
+                >
+                  {selHour}時 <span className={styles.toggleCaret}>▾</span>
+                </button>
+                <button
+                  data-testid="sel-hour-next"
+                  onClick={() => stepSelHour(1)}
+                  className={styles.stepBtn}
+                >
+                  ›
+                </button>
+              </div>
+            )}
+          </div>
+
+          {tab === "history" && (
+            <button
+              data-testid="toggle-monthly"
+              role="switch"
+              aria-checked={histMonthly}
+              data-on={histMonthly}
+              onClick={() => setHistMonthly(!histMonthly)}
+              className={styles.monthlyToggle}
+            >
+              <span className={styles.switchTrack}>
+                <span className={styles.switchKnob} />
+              </span>
+              <span className={styles.switchLabel}>月ごとに見る</span>
+            </button>
+          )}
+
+          {showTimeNav && hourDropOpen && (
+            <>
+              <div
+                onClick={() => setHourDropOpen(false)}
+                className={`overlay ${styles.hourOverlayZ}`}
+              />
+              {/* 記録日=暦日なので 0〜23時 の1ブロック（4列×6行 = 小計帯ごとに2行） */}
+              <div data-testid="hour-dropdown" className={`popover ${styles.dropdown}`}>
+                <div className={styles.sectionLabel}>
+                  {formatDateLabel(viewDate)}
+                  {isToday ? " きょう" : ""}
+                </div>
+                <div className={styles.hourGrid}>{HOURS.map((h) => hourChip(h))}</div>
+              </div>
+            </>
           )}
         </div>
-
-        {tab === "history" && (
-          <button
-            data-testid="toggle-monthly"
-            role="switch"
-            aria-checked={histMonthly}
-            data-on={histMonthly}
-            onClick={() => setHistMonthly(!histMonthly)}
-            className={styles.monthlyToggle}
-          >
-            <span className={styles.switchTrack}>
-              <span className={styles.switchKnob} />
-            </span>
-            <span className={styles.switchLabel}>月ごとに見る</span>
-          </button>
-        )}
-
-        {showTimeNav && hourDropOpen && (
-          <>
-            <div
-              onClick={() => setHourDropOpen(false)}
-              className={`overlay ${styles.hourOverlayZ}`}
-            />
-            {/* 記録日=暦日なので 0〜23時 の1ブロック（4列×6行 = 小計帯ごとに2行） */}
-            <div data-testid="hour-dropdown" className={`popover ${styles.dropdown}`}>
-              <div className={styles.sectionLabel}>
-                {formatDateLabel(viewDate)}
-                {isToday ? " きょう" : ""}
-              </div>
-              <div className={styles.hourGrid}>{HOURS.map((h) => hourChip(h))}</div>
-            </div>
-          </>
-        )}
-      </div>
+      )}
 
       {tab === "history" && !histMonthly && (
         <div className={styles.subTabs}>

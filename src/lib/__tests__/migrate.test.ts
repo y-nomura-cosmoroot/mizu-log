@@ -10,12 +10,15 @@ import {
   normalizeAppData,
   normalizeFlag,
   normalizeIntake,
+  normalizeMedCheckMinutes,
   normalizeMedChecks,
   normalizeMedicine,
+  normalizeReminder,
   normalizeTiming,
   normalizeTimings,
   normalizeVital,
   normalizeWeekdays,
+  pickAppData,
   rebucketLegacyMedChecks,
 } from "../migrate";
 
@@ -707,9 +710,182 @@ describe("冪等性", () => {
     expect(a.vitals).not.toBe(b.vitals);
     expect(a.flags).not.toBe(b.flags);
     expect(a.medChecks).not.toBe(b.medChecks);
+    expect(a.medCheckMinutes).not.toBe(b.medCheckMinutes);
     expect(a.timings).not.toBe(b.timings);
     expect(a.timings[0]).not.toBe(b.timings[0]);
     expect(a.timings[0].weekdays).not.toBe(b.timings[0].weekdays);
     expect(a.medicines).not.toBe(b.medicines);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// v3 に足した項目（通知設定・チェックした分）
+// ---------------------------------------------------------------------------
+
+describe("normalizeReminder", () => {
+  it("time: 時 0..23・分 0..59 の整数だけ通す（0時0分も正当）", () => {
+    expect(normalizeReminder({ kind: "time", hour: 8, minute: 30 }, "朝")).toEqual({
+      kind: "time",
+      hour: 8,
+      minute: 30,
+    });
+    expect(normalizeReminder({ kind: "time", hour: 0, minute: 0 }, "朝")).toEqual({
+      kind: "time",
+      hour: 0,
+      minute: 0,
+    });
+    for (const bad of [
+      { kind: "time", hour: 24, minute: 0 },
+      { kind: "time", hour: -1, minute: 0 },
+      { kind: "time", hour: 8, minute: 60 },
+      { kind: "time", hour: 8.5, minute: 0 },
+      { kind: "time", hour: "8", minute: 0 },
+      { kind: "time", hour: 8 },
+    ]) {
+      expect(normalizeReminder(bad, "朝")).toBeUndefined();
+    }
+  });
+
+  it("after: 自分以外の空でない base と、整数 1..24 の時間だけ通す", () => {
+    expect(normalizeReminder({ kind: "after", base: "朝", hours: 12 }, "晩")).toEqual({
+      kind: "after",
+      base: "朝",
+      hours: 12,
+    });
+    expect(normalizeReminder({ kind: "after", base: "朝", hours: 1 }, "晩")).toBeDefined();
+    expect(normalizeReminder({ kind: "after", base: "朝", hours: 24 }, "晩")).toBeDefined();
+    for (const bad of [
+      { kind: "after", base: "晩", hours: 12 }, // 自分自身
+      { kind: "after", base: "", hours: 12 },
+      { kind: "after", base: 3, hours: 12 },
+      { kind: "after", base: "朝", hours: 0 },
+      { kind: "after", base: "朝", hours: 25 },
+      { kind: "after", base: "朝", hours: 1.5 },
+      { kind: "after", base: "朝" },
+    ]) {
+      expect(normalizeReminder(bad, "晩")).toBeUndefined();
+    }
+  });
+
+  it("余計なキーは落とす。未知の kind・非オブジェクトは undefined（throw しない）", () => {
+    expect(
+      normalizeReminder({ kind: "time", hour: 8, minute: 0, extra: "x" }, "朝")
+    ).toEqual({ kind: "time", hour: 8, minute: 0 });
+    for (const bad of [null, undefined, "time", 8, [], { kind: "alarm" }, {}]) {
+      expect(normalizeReminder(bad, "朝")).toBeUndefined();
+    }
+  });
+});
+
+describe("timings の通知設定", () => {
+  it("正しい reminder は残し、不正なら reminder キー自体を付けない", () => {
+    const ok = normalizeTiming({ name: "朝", weekdays: ALL, reminder: { kind: "time", hour: 8, minute: 0 } });
+    expect(ok).toEqual({ name: "朝", weekdays: ALL, reminder: { kind: "time", hour: 8, minute: 0 } });
+    const bad = normalizeTiming({ name: "朝", weekdays: ALL, reminder: { kind: "time", hour: 99, minute: 0 } });
+    expect(bad).toEqual({ name: "朝", weekdays: ALL });
+    expect(bad && "reminder" in bad).toBe(false);
+  });
+
+  it("基準のタイミングが一覧に無い after は外す（ある after は残す）", () => {
+    const out = normalizeTimings([
+      { name: "朝", weekdays: ALL },
+      { name: "晩", weekdays: ALL, reminder: { kind: "after", base: "朝", hours: 12 } },
+      { name: "ねる前", weekdays: ALL, reminder: { kind: "after", base: "昼", hours: 3 } },
+    ]);
+    expect(out).toEqual([
+      { name: "朝", weekdays: ALL },
+      { name: "晩", weekdays: ALL, reminder: { kind: "after", base: "朝", hours: 12 } },
+      { name: "ねる前", weekdays: ALL },
+    ]);
+  });
+
+  it("連鎖・循環する after は許す（実際のチェック時刻から計算するので定まる）", () => {
+    const input = [
+      { name: "朝", weekdays: ALL, reminder: { kind: "after", base: "晩", hours: 12 } },
+      { name: "晩", weekdays: ALL, reminder: { kind: "after", base: "朝", hours: 12 } },
+    ];
+    expect(normalizeTimings(input)).toEqual(input);
+  });
+
+  it("名前重複で後ろが捨てられても、残った方を基準にした after は残る", () => {
+    const out = normalizeTimings([
+      { name: "朝", weekdays: ALL },
+      { name: "朝", weekdays: [1] },
+      { name: "晩", weekdays: ALL, reminder: { kind: "after", base: "朝", hours: 12 } },
+    ]);
+    expect(out.map((t) => t.reminder)).toEqual([undefined, { kind: "after", base: "朝", hours: 12 }]);
+  });
+});
+
+describe("normalizeMedCheckMinutes", () => {
+  it("整数 0..59 だけ残す（0分も残す）。空になった日は除く", () => {
+    expect(
+      normalizeMedCheckMinutes({
+        [D]: { 朝: 15, 昼: 0, 晩: 60, ねる前: 1.5, x: "15", y: null },
+        [D_NEXT]: { 朝: -1 },
+      })
+    ).toEqual({ [D]: { 朝: 15, 昼: 0 } });
+  });
+
+  it("オブジェクトでない入力や日は捨てる", () => {
+    for (const bad of [null, undefined, "x", 3, []]) {
+      expect(normalizeMedCheckMinutes(bad)).toEqual({});
+    }
+    expect(normalizeMedCheckMinutes({ [D]: [15], [D_NEXT]: "x" })).toEqual({});
+  });
+});
+
+describe("medCheckMinutes の読み込み", () => {
+  it("v3: 通知設定とチェックした分はそのまま残る", () => {
+    const state = {
+      ...initialAppData(),
+      medChecks: { [D]: { 朝: 8 } },
+      medCheckMinutes: { [D]: { 朝: 15 } },
+      timings: [
+        { name: "朝", weekdays: ALL, reminder: { kind: "time", hour: 8, minute: 0 } },
+        { name: "晩", weekdays: ALL, reminder: { kind: "after", base: "朝", hours: 12 } },
+      ],
+    };
+    const out = migratePersisted(state, 3);
+    expect(out.medCheckMinutes).toEqual({ [D]: { 朝: 15 } });
+    expect(out.timings).toEqual(state.timings);
+  });
+
+  it("v2 から移行すると medCheckMinutes は {}（分は持っていなかった）", () => {
+    expect(migratePersisted(v2Envelope(), 2).medCheckMinutes).toEqual({});
+  });
+
+  it("healAppData: 欠損・非オブジェクトは {}、オブジェクトはそのまま", () => {
+    expect(healAppData({}).medCheckMinutes).toEqual({});
+    expect(healAppData({ medCheckMinutes: [] }).medCheckMinutes).toEqual({});
+    expect(healAppData({ medCheckMinutes: { [D]: { 朝: 15 } } }).medCheckMinutes).toEqual({
+      [D]: { 朝: 15 },
+    });
+  });
+
+  it("通知設定・分を含んでも normalizeAppData / healAppData は冪等", () => {
+    const x = v2Envelope({
+      medCheckMinutes: { [D]: { 朝: 15, 昼: 99 } },
+      timings: [
+        { name: "朝", weekdays: ALL, reminder: { kind: "time", hour: 8, minute: 5 } },
+        { name: "晩", weekdays: ALL, reminder: { kind: "after", base: "朝", hours: 12 } },
+        { name: "ねる前", weekdays: ALL, reminder: { kind: "after", base: "無い", hours: 2 } },
+      ],
+    });
+    const once = normalizeAppData(x);
+    expect(normalizeAppData(once)).toEqual(once);
+    expect(once.timings[2]).toEqual({ name: "ねる前", weekdays: ALL });
+    const healed = healAppData(x);
+    expect(healAppData(healed)).toEqual(healed);
+  });
+});
+
+describe("pickAppData", () => {
+  it("AppData のキーだけを取り出す（関数や hasHydrated は落とす）", () => {
+    const data = initialAppData();
+    const store = { ...data, hasHydrated: true, addIntake: () => "x" };
+    const picked = pickAppData(store);
+    expect(picked).toEqual(data);
+    expect(Object.keys(picked).sort()).toEqual(Object.keys(data).sort());
   });
 });

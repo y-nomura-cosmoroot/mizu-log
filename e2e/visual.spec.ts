@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { T0 } from "./helpers";
-import { ALL_CHECKED_SEED, openSeeded } from "./visual-helpers";
+import { T0, enableAndroidUi } from "./helpers";
+import { ALL_CHECKED_SEED, REMINDER_SEED, SEED, openSeeded } from "./visual-helpers";
 
 // インラインstyle→CSSデザイントークン+CSS Modules 移行の視覚回帰スイート。
 // ベースラインは移行前のHEADで生成し、各移行バッチ後に差分ゼロを確認した。
@@ -95,6 +95,15 @@ test.describe("視覚回帰: meds", () => {
     await expect(page.getByTestId("add-medicine")).toBeVisible();
     await expect(page).toHaveScreenshot("meds-master.png", { fullPage: true });
   });
+
+  // Android 専用の画面: 通知設定の3状態、カメラボタンなし（通知の状態パネルは せっていタブ）
+  test("meds-master-reminders", async ({ page }) => {
+    await enableAndroidUi(page);
+    await openSeeded(page, "/?tab=meds", REMINDER_SEED);
+    await page.getByTestId("toggle-master").click();
+    await expect(page.getByTestId("timing-reminder-晩")).toBeVisible();
+    await expect(page).toHaveScreenshot("meds-master-reminders.png", { fullPage: true });
+  });
 });
 
 test.describe("視覚回帰: history", () => {
@@ -141,6 +150,38 @@ test.describe("視覚回帰: history", () => {
     await page.getByTestId("toggle-monthly").click();
     await expect(page.getByTestId("month-row-2026-08-14")).toBeVisible();
     await expect(page).toHaveScreenshot("history-monthly.png", { fullPage: true });
+  });
+});
+
+test.describe("視覚回帰: settings", () => {
+  // Web 版: バックアップのパネルだけ
+  test("settings-web", async ({ page }) => {
+    await openSeeded(page, "/?tab=settings");
+    await expect(page.getByTestId("backup-panel")).toBeVisible();
+    await expect(page).toHaveScreenshot("settings-web.png", { fullPage: true });
+  });
+
+  // Android 専用の画面: 通知の状態パネル（Web ビルドなので「Web では 通知は でません」の案内つき）＋バックアップ
+  test("settings-android", async ({ page }) => {
+    await enableAndroidUi(page);
+    await openSeeded(page, "/?tab=settings");
+    await expect(page.getByTestId("notif-panel")).toBeVisible();
+    await expect(page).toHaveScreenshot("settings-android.png", { fullPage: true });
+  });
+
+  // 復元の確認欄（シードの中身を exportedAt 固定のファイルにして選ぶ）
+  test("settings-restore-confirm", async ({ page }) => {
+    await openSeeded(page, "/?tab=settings");
+    const backup = { app: "mizu-log", kind: "export", exportedAt: "2026-08-14T15:00", ...SEED };
+    const choosing = page.waitForEvent("filechooser");
+    await page.getByTestId("backup-import").click();
+    await (await choosing).setFiles({
+      name: "mizu-log-20260814-1500.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(backup), "utf8"),
+    });
+    await expect(page.getByTestId("backup-confirm")).toBeVisible();
+    await expect(page).toHaveScreenshot("settings-restore-confirm.png", { fullPage: true });
   });
 });
 

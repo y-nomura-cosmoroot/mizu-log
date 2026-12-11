@@ -2,7 +2,7 @@
    幅の自動計算で使える幅が「画面の半分」になり、折り返す内容が極端に細くなる */
 .toast {
   position: fixed;
-  bottom: 100px;
+  bottom: calc(100px + var(--inset-bottom));
   left: 0;
   right: 0;
   margin: 0 auto;

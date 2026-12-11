@@ -50,7 +50,9 @@ export default defineConfig({
   webServer: {
     command: `npm run build && npm run start -- -p ${E2E_PORT}`,
     url: BASE_URL,
-    env: { NEXT_DIST_DIR: ".next-e2e" },
+    // NEXT_PUBLIC_E2E: Web ビルドでも localStorage のフラグで Android 専用の画面を出せるようにする
+    // （src/native/buildTarget.ts の showAndroidUi。フラグを立てないテストでは何も変わらない）
+    env: { NEXT_DIST_DIR: ".next-e2e", NEXT_PUBLIC_E2E: "1" },
     // 前回の実行が残したサーバーを誤って再利用しない（古いビルドをテストする事故を防ぐ）。
     // ポートが塞がっていたらエラーで止まるので、勝手にkillせずユーザに確認する
     reuseExistingServer: false,

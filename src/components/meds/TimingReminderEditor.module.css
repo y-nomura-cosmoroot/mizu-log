@@ -1,0 +1,81 @@
+/* 通知設定（Android 版のマスタ編集で、曜日チップの下に出す） */
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--c-line-input);
+}
+
+.kindLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.label {
+  flex-shrink: 0;
+  font-size: var(--fs-12);
+  font-weight: var(--fw-bold);
+  color: var(--c-muted-600);
+}
+
+.kindGroup {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+/* 曜日チップ（塗り）と見分けるため、選択中は淡い塗り＋枠にする */
+.kindChip {
+  border: 1.5px solid transparent; /* ON/OFF で高さを揃えるため両状態とも枠を持つ */
+  border-radius: var(--r-pill);
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 0;
+  font-size: var(--fs-12);
+  font-weight: var(--fw-bold);
+  cursor: pointer;
+}
+
+.kindChip[data-on="false"] {
+  background: #fff;
+  border-color: var(--c-line-input);
+  color: var(--c-muted-500);
+}
+
+/* ON は OFF より後に書いて勝たせる（同一詳細度のため記述順で決まる） */
+.kindChip[data-on="true"] {
+  background: var(--c-primary-100);
+  border-color: var(--c-primary-500);
+  color: var(--c-primary-600);
+  font-weight: var(--fw-black);
+}
+
+.kindChip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.detail {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: var(--fs-13);
+  color: var(--c-ink-sub);
+}
+
+.select {
+  padding: 6px 8px;
+  font-size: var(--fs-14);
+}
+
+.baseSelect {
+  max-width: 130px;
+}
+
+.colon {
+  font-weight: var(--fw-bold);
+}

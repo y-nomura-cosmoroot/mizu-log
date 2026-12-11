@@ -41,17 +41,36 @@ export type RecordKind = "intake" | "vital" | "flag";
 /** 内服チェック実績: 記録日(暦日) × タイミング名 → チェック時に選択していた時(0-23) */
 export type MedChecks = Record<RecordDate, Record<string, number>>;
 
+/**
+ * 内服チェックした「分」(0-59)。形は MedChecks と同じ（記録日 × タイミング名）。
+ * 「◯をのんでから N 時間後」の通知時刻を分まで出すためだけに使う。
+ * チェック済みかどうかの正は MedChecks。こちらが欠けている・不正なら 0分として扱う
+ */
+export type MedCheckMinutes = Record<RecordDate, Record<string, number>>;
+
 /** 曜日。Date#getDay と同じ索引（0=日, 1=月, …, 6=土） */
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 /**
+ * タイミングの通知設定（Android 版で通知を出す時刻の決め方）。
+ * - time: 毎日（曜日が有効な日）その時刻に知らせる
+ * - after: 同じ記録日に base のタイミングをチェックした時刻（時＋分）から hours 時間後に知らせる
+ *   （例: 晩 = 朝をのんでから12時間後）。base は自分以外のタイミング名
+ */
+export type TimingReminder =
+  | { kind: "time"; hour: number; minute: number }
+  | { kind: "after"; base: string; hours: number };
+
+/**
  * 内服タイミングのマスタ1件。name が他データとの結合キー
- * （medChecks のキー・Medicine.timings・movedTiming・testid）。
- * weekdays は飲む曜日（昇順・重複なし・空にしない。旧データ/新規は全曜日）
+ * （medChecks のキー・Medicine.timings・movedTiming・testid・TimingReminder.base）。
+ * weekdays は飲む曜日（昇順・重複なし・空にしない。旧データ/新規は全曜日）。
+ * reminder は通知設定（なし = キー自体を持たない）
  */
 export interface Timing {
   name: string;
   weekdays: Weekday[];
+  reminder?: TimingReminder;
 }
 
 /** 薬の量の単位 */
@@ -74,6 +93,7 @@ export interface AppData {
   vitals: VitalRecord[];
   flags: FlagRecord[];
   medChecks: MedChecks;
+  medCheckMinutes: MedCheckMinutes;
   timings: Timing[];
   medicines: Medicine[];
 }

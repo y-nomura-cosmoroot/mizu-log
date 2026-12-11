@@ -5,27 +5,41 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:android": "cross-env BUILD_TARGET=android next build",
+    "android:sync": "npm run build:android && cap sync android",
+    "android:open": "cap open android",
+    "android:run": "npm run android:sync && cap run android",
+    "android:assets": "node scripts/generate-app-logo.mjs && capacitor-assets generate --android --iconBackgroundColor \"#ffffff\" --splashBackgroundColor \"#f5fbff\"",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
     "e2e:ui": "playwright test --ui",
-    "generate:drug-list": "node scripts/generate-drug-reference-list.js"
+    "generate:drug-list": "node scripts/generate-drug-reference-list.js",
+    "postinstall": "patch-package"
   },
   "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/local-notifications": "^8.3.1",
     "next": "16.3.1",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "zustand": "^5.0.15"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.6.3",
     "@playwright/test": "^1.62.1",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "cross-env": "^10.1.0",
     "eslint": "^9",
     "eslint-config-next": "16.3.1",
+    "patch-package": "^8.0.1",
     "typescript": "^5",
     "vitest": "^4.1.10"
   }

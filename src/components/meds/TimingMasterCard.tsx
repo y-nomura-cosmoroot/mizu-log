@@ -1,14 +1,20 @@
 "use client";
 
+import { useState } from "react";
 import { WEEKDAY_ORDER } from "@/lib/constants";
 import { WEEKDAY_LABELS } from "@/lib/time";
+import { showAndroidUi } from "@/native/buildTarget";
 import { useAppStore } from "@/stores/useAppStore";
 import { useUiStore } from "@/stores/useUiStore";
 import type { Timing, Weekday } from "@/types/records";
+import TimingReminderEditor from "./TimingReminderEditor";
 import medsStyles from "./meds.module.css";
 import styles from "./TimingMasterCard.module.css";
 
 export default function TimingMasterCard() {
+  // 通知設定は Android 版だけ（Web では dev/E2E のフラグがあるときだけ）。
+  // AppShell のハイドレーション後にしか描画されないので、初回描画で localStorage を読んでよい
+  const [androidUi] = useState(showAndroidUi);
   const timings = useAppStore((s) => s.timings);
   const addTiming = useAppStore((s) => s.addTiming);
   const removeTiming = useAppStore((s) => s.removeTiming);
@@ -96,6 +102,7 @@ export default function TimingMasterCard() {
               );
             })}
           </div>
+          {androidUi && <TimingReminderEditor timing={t} />}
         </div>
       ))}
       <div className={styles.addRow}>

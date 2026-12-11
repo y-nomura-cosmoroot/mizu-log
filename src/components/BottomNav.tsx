@@ -8,6 +8,7 @@ const NAV_ITEMS: ReadonlyArray<{ key: Tab; label: string; icon: string }> = [
   { key: "input", label: "バイタル", icon: "🩺" },
   { key: "meds", label: "おくすり", icon: "💊" },
   { key: "history", label: "りれき", icon: "📋" },
+  { key: "settings", label: "せってい", icon: "⚙️" },
 ];
 
 export default function BottomNav() {

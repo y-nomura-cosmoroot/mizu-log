@@ -9,7 +9,7 @@
   border-top: 1px solid var(--c-line-nav);
   display: flex;
   z-index: 30;
-  padding: 6px 4px calc(10px + env(safe-area-inset-bottom));
+  padding: 6px 4px calc(10px + var(--inset-bottom));
 }
 
 .item {

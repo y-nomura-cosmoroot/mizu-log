@@ -33,6 +33,24 @@ export const ALL_WEEKDAYS: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6];
  */
 export const WEEKDAY_ORDER: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 0];
 
+/** 通知「◯をのんでから N 時間後」の N の範囲と初期値 */
+export const REMINDER_AFTER_HOURS_MIN = 1;
+export const REMINDER_AFTER_HOURS_MAX = 24;
+export const DEFAULT_REMINDER_AFTER_HOURS = 12;
+
+/** 通知「時刻」の初期値と、分の選択肢の刻み */
+export const DEFAULT_REMINDER_TIME = { hour: 8, minute: 0 } as const;
+export const REMINDER_MINUTE_STEP = 5;
+
+/** 飲む時刻から何分たっても未チェックなら「まだです」をもう一度出すか */
+export const REMINDER_OVERDUE_MINUTES = 30;
+
+/** 通知を何日先まで予約するか（アプリを開くたびに作り直す） */
+export const REMINDER_HORIZON_DAYS = 14;
+
+/** 一度に予約する通知の上限（Android はアプリごとに500件まで） */
+export const REMINDER_MAX_SCHEDULED = 200;
+
 /** 薬の量の単位の選択肢 */
 export const DOSE_UNITS = ["錠", "袋", "mg", "g"] as const;
 
