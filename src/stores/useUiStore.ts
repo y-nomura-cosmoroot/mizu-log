@@ -3,6 +3,7 @@ import type { IntakeKind, Medicine, RecordDate, RecordKind } from "@/types/recor
 import { backAction } from "@/lib/back";
 import { addMonthsFirst, ymKey } from "@/lib/calendar";
 import { DEFAULT_CUSTOM_ML, TOAST_FIX_MS, TOAST_MS } from "@/lib/constants";
+import type { HealthKind, HealthVital } from "@/lib/health";
 import { addDays, getRecordDate } from "@/lib/time";
 import type { VitalInput } from "./useAppStore";
 
@@ -62,6 +63,46 @@ export type NotifStatus = {
  */
 export type NotifSound = { silent: boolean; isDefault: boolean; title: string | null };
 
+/**
+ * ヘルスコネクトの状態（Android 版。src/native/healthClient.ts が書く）。
+ * - off = オフ / checking = 確かめ中 / ok = 読める / denied = 4項目とも許可なし /
+ *   unavailable = ヘルスコネクトが無い・古い / error = 確かめられなかった
+ * - オフに戻したあとも、直前にオンにしようとして駄目だった理由（denied 等）は status に残る
+ */
+export type HealthStatus = "off" | "checking" | "ok" | "denied" | "unavailable" | "error";
+
+/** 読んだ値と、読んだ時刻（Date.now()。0 = 読み直しが要る） */
+export type HealthCache = { vitals: HealthVital[]; at: number };
+
+export type HealthState = {
+  /** せっていの「ヘルスコネクトの値も見る」（端末ごと。localStorage mizu-log.healthConnect） */
+  enabled: boolean;
+  status: HealthStatus;
+  /** 読む許可がある項目 */
+  granted: HealthKind[];
+  /** 30日より前も読めるか（unavailable = 端末のヘルスコネクトが古い） */
+  history: "granted" | "denied" | "unavailable" | "unknown";
+  /** 体温・血圧・体重（'YYYY-MM' ごと） */
+  byMonth: Record<string, HealthCache>;
+  /** 心拍数（記録日ごと） */
+  heartByDate: Record<RecordDate, HealthCache>;
+  /** 最後の読み取りの失敗（読めたら null に戻す） */
+  lastError: string | null;
+  /** 読み直しの合図（invalidateHealth で増える。useHealthVitals の effect が見る） */
+  epoch: number;
+};
+
+const initialHealth: HealthState = {
+  enabled: false,
+  status: "off",
+  granted: [],
+  history: "unknown",
+  byMonth: {},
+  heartByDate: {},
+  lastError: null,
+  epoch: 0,
+};
+
 const initialNotif: NotifStatus = {
   permission: "unknown",
   exactAlarm: "unknown",
@@ -111,6 +152,7 @@ interface UiStore {
   movedTiming: string | null;
   movedMedId: string | null;
   notif: NotifStatus;
+  health: HealthState;
 
   /** 初回マウント時: URLと現在時刻からUI状態を初期化 */
   init: (now: Date) => void;
@@ -156,6 +198,13 @@ interface UiStore {
    */
   handleBack: () => boolean;
   setNotif: (patch: Partial<NotifStatus>) => void;
+  setHealth: (patch: Partial<HealthState>) => void;
+  /** 読んだ値を入れる（scope: month = 体温・血圧・体重の月 / day = 心拍数の日） */
+  putHealthCache: (scope: "month" | "day", key: string, vitals: HealthVital[], at: number) => void;
+  /** 読み直させる（値は読み直すまで出したまま。前面に戻ったときなど） */
+  invalidateHealth: () => void;
+  /** オフにしたとき: 状態と読んだ値を捨てる */
+  resetHealth: () => void;
   /**
    * 通知をタップして開いたとき: その通知の記録日のおくすりタブを開き、記録する時間を今の時にそろえる。
    * 開いていたシート・ポップアップ・マスタ編集は閉じる（すぐ「のんだ！」を押せるように）
@@ -192,6 +241,7 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   movedTiming: null,
   movedMedId: null,
   notif: initialNotif,
+  health: initialHealth,
 
   init: (now) => {
     let tab: Tab = "home";
@@ -322,6 +372,27 @@ export const useUiStore = create<UiStore>()((set, get) => ({
     }
   },
   setNotif: (patch) => set((s) => ({ notif: { ...s.notif, ...patch } })),
+  setHealth: (patch) => set((s) => ({ health: { ...s.health, ...patch } })),
+  putHealthCache: (scope, key, vitals, at) =>
+    set((s) =>
+      scope === "month"
+        ? { health: { ...s.health, byMonth: { ...s.health.byMonth, [key]: { vitals, at } } } }
+        : { health: { ...s.health, heartByDate: { ...s.health.heartByDate, [key]: { vitals, at } } } }
+    ),
+  invalidateHealth: () =>
+    set((s) => {
+      const stale = (m: Record<string, HealthCache>) =>
+        Object.fromEntries(Object.entries(m).map(([k, c]) => [k, { ...c, at: 0 }]));
+      return {
+        health: {
+          ...s.health,
+          byMonth: stale(s.health.byMonth),
+          heartByDate: stale(s.health.heartByDate),
+          epoch: s.health.epoch + 1,
+        },
+      };
+    }),
+  resetHealth: () => set((s) => ({ health: { ...initialHealth, epoch: s.health.epoch + 1 } })),
   openMedsFromNotification: (date, now) => {
     const today = getRecordDate(now);
     // 未来の記録日は開けない（通知は飲む時刻以降に出るので通常は起きない）

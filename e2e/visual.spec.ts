@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { T0, enableAndroidUi } from "./helpers";
+import { HEALTH_SAMPLES, T0, enableAndroidUi, setFakeHealth } from "./helpers";
 import { ALL_CHECKED_SEED, REMINDER_SEED, SEED, openSeeded } from "./visual-helpers";
 
 // インラインstyle→CSSデザイントークン+CSS Modules 移行の視覚回帰スイート。
@@ -81,6 +81,17 @@ test.describe("視覚回帰: input", () => {
     await expect(page.getByTestId("temp-status-chip")).toHaveText("低体温");
     await expect(page).toHaveScreenshot("input-variant-low.png", { fullPage: true });
   });
+
+  // Android 専用の画面: ヘルスコネクトの値（🔗 付き）を「◯時の記録」に出す。体の絵も 37.4℃（微熱）
+  test("input-health", async ({ page }) => {
+    await enableAndroidUi(page);
+    await setFakeHealth(page, { samples: HEALTH_SAMPLES }, { on: true });
+    await openSeeded(page, "/?tab=input", null);
+    // 体温・血圧・体重は月の読み取り、心拍数は日の読み取り。両方そろってから撮る
+    await expect(page.getByTestId("vital-last-weight")).toHaveAttribute("data-source", "health");
+    await expect(page.getByTestId("vital-last-pulse")).toHaveAttribute("data-source", "health");
+    await expect(page).toHaveScreenshot("input-health.png", { fullPage: true });
+  });
 });
 
 test.describe("視覚回帰: meds", () => {
@@ -126,6 +137,17 @@ test.describe("視覚回帰: history", () => {
     await expect(page).toHaveScreenshot("history-vital-open.png", { fullPage: true });
   });
 
+  // Android 専用の画面: ヘルスコネクトの値を時間の行に 🔗 付きで並べる（15時はみずログと混ざる）
+  test("history-vital-health", async ({ page }) => {
+    await enableAndroidUi(page);
+    await setFakeHealth(page, { samples: HEALTH_SAMPLES }, { on: true });
+    await openSeeded(page, "/?tab=history&sub=vital");
+    await expect(page.getByTestId("vital-hour-row-7")).toBeVisible();
+    await page.getByTestId("vital-hour-row-15").click();
+    await expect(page.getByTestId("health-item")).toBeVisible();
+    await expect(page).toHaveScreenshot("history-vital-health.png", { fullPage: true });
+  });
+
   test("history-vital-empty", async ({ page }) => {
     await openSeeded(page, "/?tab=history&sub=vital", null);
     await expect(page.getByTestId("vital-hist-empty")).toBeVisible();
@@ -161,7 +183,8 @@ test.describe("視覚回帰: settings", () => {
     await expect(page).toHaveScreenshot("settings-web.png", { fullPage: true });
   });
 
-  // Android 専用の画面: 通知の状態パネル（Web ビルドなので「Web では 通知は でません」の案内つき）＋バックアップ
+  // Android 専用の画面: 通知の状態パネル（Web ビルドなので「Web では 通知は でません」の案内つき）＋
+  // ヘルスコネクト（オフ）＋バックアップ
   test("settings-android", async ({ page }) => {
     await enableAndroidUi(page);
     await openSeeded(page, "/?tab=settings");

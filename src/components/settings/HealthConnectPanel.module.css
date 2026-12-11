@@ -1,0 +1,122 @@
+/* ヘルスコネクトのパネル（Android 版の「せってい」タブ。通知パネルとバックアップの間） */
+.root {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 「ヘルスコネクトの値も見る」: 左に文言、右にスイッチ（Header の「月ごとに見る」と同じ作り） */
+.toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  border: none;
+  background: none;
+  padding: 2px 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.toggle:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.toggleLabel {
+  font-size: var(--fs-14);
+  font-weight: var(--fw-bold);
+  color: var(--c-ink);
+}
+
+.switchTrack {
+  flex-shrink: 0;
+  display: block;
+  position: relative;
+  width: 40px;
+  height: 24px;
+  border-radius: var(--r-pill);
+  background: var(--c-disabled);
+  transition: background 0.2s ease;
+}
+
+.switchKnob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-full);
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(21, 50, 75, 0.3);
+  transition: transform 0.2s ease;
+}
+
+.toggle[data-on="true"] .switchTrack {
+  background: var(--c-primary-500);
+}
+
+.toggle[data-on="true"] .switchKnob {
+  transform: translateX(16px);
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.label {
+  flex-shrink: 0;
+  font-size: var(--fs-13);
+  color: var(--c-muted-600);
+}
+
+.status {
+  font-size: var(--fs-13-5);
+  font-weight: var(--fw-bold);
+  color: var(--c-ink);
+  text-align: right;
+}
+
+.status[data-state="denied"],
+.status[data-state="error"] {
+  color: var(--c-danger-600);
+}
+
+.note {
+  margin: 0;
+  font-size: var(--fs-12);
+  color: var(--c-muted-500);
+}
+
+.warn {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--r-10);
+  background: var(--c-danger-100);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-bold);
+  color: var(--c-danger-600);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.softBtn {
+  border: none;
+  background: var(--c-primary-100);
+  color: var(--c-primary-600);
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-13);
+  border-radius: var(--r-10);
+  padding: 9px 14px;
+  cursor: pointer;
+}

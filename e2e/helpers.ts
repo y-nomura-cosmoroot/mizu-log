@@ -24,3 +24,63 @@ export async function openApp(page: Page, time: Date = T0, path = "/") {
   await page.goto(path);
   await expect(page.getByTestId("nav-home")).toBeVisible();
 }
+
+/** ヘルスコネクトの偽物の1サンプル（src/lib/health.ts の HealthSampleInput と同じ形） */
+export type FakeHealthSample = {
+  kind: "temp" | "bp" | "pulse" | "weight";
+  value: number;
+  systolic?: number;
+  diastolic?: number;
+  startDate: string;
+};
+
+/** ヘルスコネクトの偽物（src/native/healthClient.ts の FAKE_HEALTH_KEY の中身） */
+export type FakeHealth = {
+  available?: boolean;
+  granted?: FakeHealthSample["kind"][];
+  history?: "granted" | "denied" | "unavailable";
+  samples?: FakeHealthSample[];
+};
+
+/** 'YYYY-MM-DD' の 'HH:mm'（日本時間）に計った1サンプル */
+export function hcSample(
+  kind: FakeHealthSample["kind"],
+  value: number,
+  date: string,
+  hm: string,
+  extra: Partial<FakeHealthSample> = {}
+): FakeHealthSample {
+  return { kind, value, startDate: `${date}T${hm}:00+09:00`, ...extra };
+}
+
+/**
+ * T0 の日（8/14）・前の日（8/13）・前の月（7/31）のヘルスコネクトの値。
+ * 8/14 の心拍数は 9時に2つ（70 → 80。間引くと 80 だけ）、15:05 にも1つ（シードの 15:00 の記録より新しい）
+ */
+export const HEALTH_SAMPLES: FakeHealthSample[] = [
+  hcSample("weight", 60.8, "2026-08-14", "07:00"),
+  hcSample("pulse", 70, "2026-08-14", "09:10"),
+  hcSample("temp", 36.9, "2026-08-14", "09:30"),
+  hcSample("pulse", 80, "2026-08-14", "09:50"),
+  hcSample("bp", 125, "2026-08-14", "11:05", { systolic: 125, diastolic: 80 }),
+  hcSample("temp", 37.4, "2026-08-14", "14:20"),
+  hcSample("pulse", 68, "2026-08-14", "15:05"),
+  hcSample("temp", 37.8, "2026-08-13", "20:15"),
+  hcSample("pulse", 74, "2026-08-13", "20:30"),
+  hcSample("weight", 61.5, "2026-07-31", "07:15"),
+];
+
+/**
+ * ヘルスコネクトの偽物を localStorage に入れる（Web ビルドの dev/E2E で、Android の画面を出しているときだけ効く。
+ * enableAndroidUi と一緒に使う）。on: true なら、せっていの「ヘルスコネクトの値も見る」もオンにしておく。
+ * アプリを開くより前に呼ぶ。addInitScript なので再読み込みのたびにも入れ直す（on: true だとオフにしても戻る）
+ */
+export async function setFakeHealth(page: Page, fake: FakeHealth, opts: { on?: boolean } = {}) {
+  await page.addInitScript(
+    ([f, on]) => {
+      localStorage.setItem("mizu-log.fakeHealth", f);
+      if (on) localStorage.setItem("mizu-log.healthConnect", "1");
+    },
+    [JSON.stringify(fake), !!opts.on] as const
+  );
+}

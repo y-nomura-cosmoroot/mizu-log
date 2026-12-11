@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { IS_ANDROID_BUILD, SHOW_CAMERA_OCR } from "@/native/buildTarget";
+import { startHealth } from "@/native/healthClient";
 import { useAppStore } from "@/stores/useAppStore";
 import { useUiStore } from "@/stores/useUiStore";
 import Header from "./Header";
@@ -30,6 +31,8 @@ export default function AppShell() {
 
   useEffect(() => {
     init(new Date());
+    // せっていで「ヘルスコネクトの値も見る」がオンなら許可を確かめる（Android 版と dev/E2E のフラグ表示だけ）
+    void startHealth();
   }, [init]);
 
   // 記録日=暦日なので、開いたまま0時を跨いだ端末が前日に記録し続けないよう

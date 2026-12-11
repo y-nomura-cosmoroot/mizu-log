@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FlagRecord, IntakeRecord, Timing, VitalRecord } from "@/types/records";
+import type { HealthVital } from "../health";
 import {
   barPct,
   buildMonthlySummary,
@@ -202,6 +203,7 @@ describe("groupVitalEntriesByBandHour: 部分入力レコードの行サマリ�
       bpDia: "75",
       pulse: "77",
       weight: "68",
+      fromHealth: [],
     });
   });
 
@@ -216,6 +218,7 @@ describe("groupVitalEntriesByBandHour: 部分入力レコードの行サマリ�
       bpDia: "",
       pulse: "60",
       weight: "55.5",
+      fromHealth: [],
     });
   });
 
@@ -281,12 +284,93 @@ describe("groupVitalEntriesByBandHour: 部分入力レコードの行サマリ�
           bpDia: pick("b").bpDia ?? "",
           pulse: pick("p").pulse ?? "",
           weight: pick("w").weight ?? "",
+          fromHealth: [],
         };
         expect(summary, `s1=[${s1}] s2=[${s2}]`).toEqual(expected);
         checked++;
       }
     }
     expect(checked).toBe(255); // 両方空の1通りを除く全組み合わせ
+  });
+});
+
+/** ヘルスコネクトの値（1件にその項目だけが入る） */
+function hc(h: number, m: number, patch: Partial<VitalRecord>, date = D): HealthVital {
+  return {
+    ...vital(h, m, patch),
+    id: `hc-${h}-${m}-${Object.keys(patch).join("")}`,
+    recordedAt: `${date}T${pad2(h)}:${pad2(m)}`,
+    recordDate: date,
+    fromHealth: true,
+  };
+}
+
+describe("groupVitalEntriesByBandHour: ヘルスコネクトの値（表示だけ）", () => {
+  const hourOfGroups = (groups: ReturnType<typeof groupVitalEntriesByBandHour>, hour: number) =>
+    groups.flatMap((b) => b.hours).find((g) => g.hour === hour);
+
+  it("ヘルスコネクトだけの時間も行になり、項目は type: health・件数に入る", () => {
+    const groups = groupVitalEntriesByBandHour([], [], D, [
+      hc(7, 0, { weight: "60.8" }),
+      hc(7, 30, { bpSys: "132", bpDia: "86" }),
+    ]);
+    expect(groups.map((g) => g.empty)).toEqual([false, true, true]);
+    const h7 = hourOfGroups(groups, 7)!;
+    expect(h7.items.map((i) => i.type)).toEqual(["health", "health"]);
+    expect(h7.items).toHaveLength(2);
+    expect(h7.summary).toEqual({
+      temp: "",
+      bpSys: "132",
+      bpDia: "86",
+      pulse: "",
+      weight: "60.8",
+      fromHealth: ["bp", "weight"],
+    });
+  });
+
+  it("みずログとヘルスコネクトを分の順に並べ、まとめは項目ごとの最新（出どころを fromHealth に）", () => {
+    const groups = groupVitalEntriesByBandHour(
+      [vital(10, 0, { temp: "35.0", bpSys: "120", bpDia: "90", weight: "65" })],
+      [flag("stool", 10)],
+      D,
+      [hc(10, 50, { pulse: "75" }), hc(10, 20, { temp: "36.6" })]
+    );
+    const h10 = hourOfGroups(groups, 10)!;
+    expect(h10.items.map((i) => i.type)).toEqual(["vital", "health", "health", "flag"]);
+    expect(h10.summary).toEqual({
+      temp: "36.6",
+      bpSys: "120",
+      bpDia: "90",
+      pulse: "75",
+      weight: "65",
+      fromHealth: ["temp", "pulse"],
+    });
+    expect(h10.stoolCount).toBe(1);
+  });
+
+  it("同じ分なら、まとめはみずログの値（本人が入れた値）を採る", () => {
+    const groups = groupVitalEntriesByBandHour([vital(15, 0, { temp: "38.5" })], [], D, [
+      hc(15, 0, { temp: "37.0" }),
+    ]);
+    const h15 = hourOfGroups(groups, 15)!;
+    expect(h15.summary?.temp).toBe("38.5");
+    expect(h15.summary?.fromHealth).toEqual([]);
+    // 並びは ヘルスコネクト → みずログ
+    expect(h15.items.map((i) => i.type)).toEqual(["health", "vital"]);
+  });
+
+  it("表示日以外のヘルスコネクトの値は入らない", () => {
+    const groups = groupVitalEntriesByBandHour([], [], D, [
+      hc(9, 0, { temp: "36.9" }, "2026-08-13"),
+    ]);
+    expect(groups.every((g) => g.empty)).toBe(true);
+  });
+
+  it("health を渡さなければ今までどおり（fromHealth は空）", () => {
+    const groups = groupVitalEntriesByBandHour([vital(15, 10, { pulse: "70" })], [], D);
+    const h15 = hourOfGroups(groups, 15)!;
+    expect(h15.items.map((i) => i.type)).toEqual(["vital"]);
+    expect(h15.summary?.fromHealth).toEqual([]);
   });
 });
 

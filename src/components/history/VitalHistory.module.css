@@ -19,6 +19,11 @@
   font-size: var(--fs-11);
 }
 
+/* ヘルスコネクトの値の印（🔗）。値の後ろに小さく付ける */
+.healthMark {
+  font-size: var(--fs-11);
+}
+
 .histEmpty {
   text-align: center;
   color: var(--c-muted-500);

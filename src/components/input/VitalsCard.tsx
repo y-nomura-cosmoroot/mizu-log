@@ -1,10 +1,13 @@
 "use client";
 
+import type { ReactNode } from "react";
+import { latestWith, type VitalField } from "@/lib/health";
 import { hourOf, isHourMismatched, pad2, targetMinute } from "@/lib/time";
 import { bpLevelOf, buildEffectOf, feverOf, pulseEffectOf } from "@/lib/vitalEffects";
 import { useAppStore } from "@/stores/useAppStore";
 import { useUiStore } from "@/stores/useUiStore";
 import type { VitalRecord } from "@/types/records";
+import { useHealthVitals } from "../health/useHealthVitals";
 import BodyFigure from "./BodyFigure";
 import styles from "./VitalsCard.module.css";
 
@@ -46,6 +49,28 @@ function WeightIcon() {
   );
 }
 
+type Last = { vital: VitalRecord; fromHealth: boolean };
+
+/** 「◯時の記録」。ヘルスコネクトの値なら 🔗 を付ける */
+function LastNote({ field, last, children }: { field: VitalField; last: Last; children: ReactNode }) {
+  return (
+    <span
+      data-testid={`vital-last-${field}`}
+      data-source={last.fromHealth ? "health" : "app"}
+      className={styles.lastNote}
+    >
+      {last.fromHealth && (
+        <span role="img" aria-label="ヘルスコネクトの値" className={styles.healthMark}>
+          🔗
+        </span>
+      )}
+      <b className={styles.lastVal}>{hourOf(last.vital.recordedAt)}</b>時の記録
+      <br />
+      <b className={styles.lastVal}>{children}</b>
+    </span>
+  );
+}
+
 export default function VitalsCard() {
   const vitals = useAppStore((s) => s.vitals);
   const addVital = useAppStore((s) => s.addVital);
@@ -57,28 +82,22 @@ export default function VitalsCard() {
   const setVitalField = useUiStore((s) => s.setVitalField);
   const clearVitalInput = useUiStore((s) => s.clearVitalInput);
   const showToast = useUiStore((s) => s.showToast);
+  const healthVitals = useHealthVitals(viewDate);
 
-  const dayVitals = [...vitals]
-    .filter((v) => v.recordDate === viewDate)
-    .sort((a, b) => (a.recordedAt < b.recordedAt ? -1 : 1));
-  const lastWith = (key: keyof VitalRecord): VitalRecord | null => {
-    for (let i = dayVitals.length - 1; i >= 0; i--) {
-      if (dayVitals[i][key]) return dayVitals[i];
-    }
-    return null;
-  };
-  const lastT = lastWith("temp");
-  const lastBP = lastWith("bpSys");
-  const lastP = lastWith("pulse");
-  const lastW = lastWith("weight");
+  // 項目ごとに、表示中の日の「みずログの最新」と「ヘルスコネクトの最新」の新しい方（同じ時刻ならみずログ）
+  const dayVitals = vitals.filter((v) => v.recordDate === viewDate);
+  const lastT = latestWith(dayVitals, healthVitals, "temp");
+  const lastBP = latestWith(dayVitals, healthVitals, "bp");
+  const lastP = latestWith(dayVitals, healthVitals, "pulse");
+  const lastW = latestWith(dayVitals, healthVitals, "weight");
 
   // エフェクト（シルエットの色・体型・チップ）は「入力中の値」を優先し、無ければ
-  // 「その日の最新記録の値」で判定する。記録して入力欄がクリアされても、
-  // 未入力でも、その日の記録がある限りエフェクトを出し続ける（ユーザ指示）
-  const fever = feverOf(vitalInput.temp || lastT?.temp || "");
-  const build = buildEffectOf(vitalInput.weight || lastW?.weight || "");
-  const pulse = pulseEffectOf(vitalInput.pulse || lastP?.pulse || "");
-  const bp = bpLevelOf(vitalInput.bpSys || lastBP?.bpSys || "");
+  // 「その日の最新記録の値」（「◯時の記録」に出している値。ヘルスコネクトの値でも）で判定する。
+  // 記録して入力欄がクリアされても、未入力でも、その日の記録がある限りエフェクトを出し続ける（ユーザ指示）
+  const fever = feverOf(vitalInput.temp || lastT?.vital.temp || "");
+  const build = buildEffectOf(vitalInput.weight || lastW?.vital.weight || "");
+  const pulse = pulseEffectOf(vitalInput.pulse || lastP?.vital.pulse || "");
+  const bp = bpLevelOf(vitalInput.bpSys || lastBP?.vital.bpSys || "");
 
   const save = () => {
     const v = vitalInput;
@@ -134,11 +153,9 @@ export default function VitalsCard() {
             </span>
           )}
           {lastT && (
-            <span className={styles.lastNote}>
-              <b className={styles.lastVal}>{hourOf(lastT.recordedAt)}</b>時の記録
-              <br />
-              <b className={styles.lastVal}>{lastT.temp}℃</b>
-            </span>
+            <LastNote field="temp" last={lastT}>
+              {lastT.vital.temp}℃
+            </LastNote>
           )}
         </div>
 
@@ -174,13 +191,9 @@ export default function VitalsCard() {
             className={`input ${styles.bpInput}`}
           />
           {lastBP && (
-            <span className={styles.lastNote}>
-              <b className={styles.lastVal}>{hourOf(lastBP.recordedAt)}</b>時の記録
-              <br />
-              <b className={styles.lastVal}>
-                {lastBP.bpSys}/{lastBP.bpDia || "—"}
-              </b>
-            </span>
+            <LastNote field="bp" last={lastBP}>
+              {lastBP.vital.bpSys}/{lastBP.vital.bpDia || "—"}
+            </LastNote>
           )}
         </div>
 
@@ -202,11 +215,9 @@ export default function VitalsCard() {
             <span className={styles.unitSm}>回/分</span>
           </div>
           {lastP && (
-            <span className={styles.lastNote}>
-              <b className={styles.lastVal}>{hourOf(lastP.recordedAt)}</b>時の記録
-              <br />
-              <b className={styles.lastVal}>{lastP.pulse}回/分</b>
-            </span>
+            <LastNote field="pulse" last={lastP}>
+              {lastP.vital.pulse}回/分
+            </LastNote>
           )}
         </div>
 
@@ -231,11 +242,9 @@ export default function VitalsCard() {
             <span className={styles.unit}>kg</span>
           </div>
           {lastW && (
-            <span className={styles.lastNote}>
-              <b className={styles.lastVal}>{hourOf(lastW.recordedAt)}</b>時の記録
-              <br />
-              <b className={styles.lastVal}>{lastW.weight}kg</b>
-            </span>
+            <LastNote field="weight" last={lastW}>
+              {lastW.vital.weight}kg
+            </LastNote>
           )}
         </div>
       </div>

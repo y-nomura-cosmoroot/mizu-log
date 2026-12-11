@@ -1,0 +1,71 @@
+<!doctype html>
+<!--
+  ヘルスコネクトの許可画面の「プライバシーポリシー」から開くページ（docs/plans/07）。
+  Android アプリでは out/ → assets/public/ に入り、プラグインの PermissionsRationaleActivity が
+  file:///android_asset/public/privacypolicy.html を開く。ネットにつながっていなくても読める
+-->
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>みずログ ヘルスコネクトの使い方</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 20px 18px 32px;
+        font-family: sans-serif;
+        line-height: 1.7;
+        color: #1f2a37;
+        background: #f5fbff;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0 0 12px;
+        color: #155a8f;
+      }
+      h2 {
+        font-size: 16px;
+        margin: 20px 0 6px;
+        color: #155a8f;
+      }
+      p,
+      li {
+        font-size: 15px;
+      }
+      ul {
+        padding-left: 1.2em;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>みずログ と ヘルスコネクト</h1>
+    <p>
+      みずログは、「せってい」で「ヘルスコネクトの値も見る」をオンにしたときだけ、ヘルスコネクトの値を読みます。
+    </p>
+
+    <h2>読むもの</h2>
+    <ul>
+      <li>体温</li>
+      <li>血圧</li>
+      <li>心拍数（みずログでは「脈拍」として出します）</li>
+      <li>体重</li>
+    </ul>
+
+    <h2>読んだ値の使い方</h2>
+    <ul>
+      <li>みずログの「バイタル」と「りれき」の画面に、🔗 の印をつけて出すだけです。</li>
+      <li>みずログの きろくには 保存しません。バックアップのファイルにも入りません。</li>
+      <li>読んだ値は、どこにも 送りません。</li>
+      <li>ヘルスコネクトへ 書き込むことは ありません。</li>
+    </ul>
+
+    <h2>やめるとき</h2>
+    <ul>
+      <li>みずログの「せってい」で「ヘルスコネクトの値も見る」をオフにします。</li>
+      <li>
+        読む許可も取り消すときは、端末の「設定」→ ヘルスコネクト → アプリの権限 → みずログ で、許可をオフにします。
+      </li>
+    </ul>
+  </body>
+</html>

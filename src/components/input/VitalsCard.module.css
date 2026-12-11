@@ -136,6 +136,12 @@
   color: var(--c-primary-700);
 }
 
+/* ヘルスコネクトの値の印（🔗）。「◯時の記録」の前に小さく付ける */
+.healthMark {
+  margin-right: 2px;
+  font-size: var(--fs-11);
+}
+
 .figureWrap {
   grid-column: 2 / 3;
   grid-row: 1 / span 2;

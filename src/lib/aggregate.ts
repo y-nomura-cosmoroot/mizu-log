@@ -9,6 +9,7 @@ import type {
   VitalRecord,
 } from "@/types/records";
 import { BAND_DEFS, type BandNo } from "./constants";
+import { isHealthVital, type HealthVital, type VitalField } from "./health";
 import { uncheckedTimings } from "./meds";
 import { band, formatCalendarDate, hourOf, minuteOf } from "./time";
 
@@ -106,6 +107,8 @@ export function groupIntakesByBandHour(
 
 export type VitalHistoryItem =
   | { type: "vital"; vital: VitalRecord }
+  /** ヘルスコネクトの値（表示だけ。なおす・けすは出さない） */
+  | { type: "health"; vital: HealthVital }
   | { type: "flag"; flag: FlagRecord };
 
 /** 時間行サマリ: 項目ごとに「その時間の最新の非空値」をマージしたもの */
@@ -115,6 +118,8 @@ export interface VitalHourSummary {
   bpDia: string;
   pulse: string;
   weight: string;
+  /** ヘルスコネクトの値を採った項目（🔗 を付ける） */
+  fromHealth: VitalField[];
 }
 
 /**
@@ -122,6 +127,7 @@ export interface VitalHourSummary {
  * （例: 1回目=体温+体重、2回目=血圧+脈拍）。最新1レコードだけをサマリにすると
  * 先の記録の項目が消えるので、項目ごとに最新の非空値を採用する。
  * 血圧は上下をペアで扱う（上が入っているレコードの上下を採用）。
+ * ヘルスコネクトの値も同じく比べる（並びは sortHourVitals の順。同じ分ならみずログが後なので勝つ）
  */
 function mergeVitalSummary(hourVitals: VitalRecord[]): VitalHourSummary | null {
   if (hourVitals.length === 0) return null;
@@ -131,18 +137,41 @@ function mergeVitalSummary(hourVitals: VitalRecord[]): VitalHourSummary | null {
     bpDia: "",
     pulse: "",
     weight: "",
+    fromHealth: [],
   };
-  // hourVitals は分昇順（同分は入力順）なので、後のレコードで上書きすれば最新値が残る
+  const from: Partial<Record<VitalField, boolean>> = {};
+  // hourVitals は分昇順なので、後のレコードで上書きすれば最新値が残る
   for (const v of hourVitals) {
-    if (v.temp) summary.temp = v.temp;
+    const h = isHealthVital(v);
+    if (v.temp) {
+      summary.temp = v.temp;
+      from.temp = h;
+    }
     if (v.bpSys) {
       summary.bpSys = v.bpSys;
       summary.bpDia = v.bpDia;
+      from.bp = h;
     }
-    if (v.pulse) summary.pulse = v.pulse;
-    if (v.weight) summary.weight = v.weight;
+    if (v.pulse) {
+      summary.pulse = v.pulse;
+      from.pulse = h;
+    }
+    if (v.weight) {
+      summary.weight = v.weight;
+      from.weight = h;
+    }
   }
+  summary.fromHealth = (["temp", "bp", "pulse", "weight"] as const).filter((f) => from[f]);
   return summary;
+}
+
+/** 時間内のバイタルを分の昇順に。同じ分ならヘルスコネクト → みずログ（みずログは入力順のまま） */
+function sortHourVitals(list: VitalRecord[]): VitalRecord[] {
+  return [...list].sort(
+    (a, b) =>
+      minuteOf(a.recordedAt) - minuteOf(b.recordedAt) ||
+      Number(isHealthVital(b)) - Number(isHealthVital(a))
+  );
 }
 
 export interface VitalHourGroup {
@@ -161,13 +190,20 @@ export interface VitalBandGroup {
   hours: VitalHourGroup[];
 }
 
-/** 履歴(バイタル)用: バイタル+便・食事を帯→時でグルーピング */
+/**
+ * 履歴(バイタル)用: バイタル+便・食事を帯→時でグルーピング。
+ * health はヘルスコネクトの値（表示日の分以外が混じっていてもよい）。時間の行・件数・まとめに含める
+ */
 export function groupVitalEntriesByBandHour(
   vitals: VitalRecord[],
   flags: FlagRecord[],
-  date: RecordDate
+  date: RecordDate,
+  health: readonly HealthVital[] = []
 ): VitalBandGroup[] {
-  const dayVitals = vitals.filter((v) => v.recordDate === date);
+  const dayVitals: VitalRecord[] = [
+    ...vitals.filter((v) => v.recordDate === date),
+    ...health.filter((v) => v.recordDate === date),
+  ];
   const dayFlags = flags.filter((f) => f.recordDate === date);
   return BAND_DEFS.map(({ band: bn, label }) => {
     const bandVitals = dayVitals.filter((v) => band(hourOf(v.recordedAt)) === bn);
@@ -183,12 +219,16 @@ export function groupVitalEntriesByBandHour(
       label,
       empty: hours.length === 0,
       hours: hours.map((h) => {
-        const hourVitals = bandVitals
-          .filter((v) => hourOf(v.recordedAt) === h)
-          .sort((a, b) => minuteOf(a.recordedAt) - minuteOf(b.recordedAt));
+        const hourVitals = sortHourVitals(
+          bandVitals.filter((v) => hourOf(v.recordedAt) === h)
+        );
         const hourFlags = bandFlags.filter((f) => hourOf(f.recordedAt) === h);
         const items: VitalHistoryItem[] = [
-          ...hourVitals.map((vital) => ({ type: "vital" as const, vital })),
+          ...hourVitals.map((vital) =>
+            isHealthVital(vital)
+              ? { type: "health" as const, vital }
+              : { type: "vital" as const, vital }
+          ),
           ...hourFlags.map((flag) => ({ type: "flag" as const, flag })),
         ];
         return {

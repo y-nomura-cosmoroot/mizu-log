@@ -97,6 +97,24 @@ CSS の当て方を試すだけなら、ここから `element.style.xxx = ...` �
 - 通知チャンネルの設定（音・重要度など）は作った後で変えられない。変えるならアプリを入れ直すか、別の ID で作る
 - 通知 ID 1 はテスト通知用（`reminderId` は 2 以上を返す）
 
+## ヘルスコネクト（@capgo/capacitor-health 8.14.1）のクセ
+
+計画と決定事項は [docs/plans/07-health-connect-vitals.md](../../docs/plans/07-health-connect-vitals.md)（表示だけ。書き込まない）。
+プラグインを import するのは `src/native/healthConnect.ts` だけ（画面からは `healthClient.ts` 経由）。
+
+- **プラグインは使わない項目も含めて、ヘルスコネクトの権限を47個アプリに足す**。
+  `AndroidManifest.xml` で READ の4つ（体温・血圧・心拍数・体重）以外を `tools:node="remove"` で外している。
+  確かめるときはマージ後の Manifest（`android/app/build/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml`）を見る
+- 30日より前を読む `READ_HEALTH_DATA_HISTORY` はプラグインが宣言しないので、アプリ側の Manifest で宣言する
+  （無いと `requestHistoryAccess: true` が効かない）。許可しないと読めるのは「許可した日の30日前から後」
+- プラグインが `minSdk 26` なので、`android/variables.gradle` の `minSdkVersion = 26`
+- 許可画面の「privacy policy」は、プラグインの画面（`PermissionsRationaleActivity`）が `assets/public/privacypolicy.html`
+  （= `public/privacypolicy.html`。`out/` 経由で入る）を開く
+- `readSamples` の `limit` は既定が100件。`limit: 0` で範囲内を全部読む
+- 心拍数は1つの記録に複数のサンプルが入っていて、サンプル単位で返る（`platformId` が同じになる。id には時刻も付ける）
+- すでに許可した項目があると、許可画面には未許可の分（例: 30日より前のデータ）だけが出る
+- dev/E2E では localStorage `mizu-log.fakeHealth` の偽物から読ませる（`healthClient.ts`。E2E は `e2e/helpers.ts` の `setFakeHealth`）
+
 ## Capacitor のプラグイン呼び出しは1本のスレッドで順番に動く
 
 全プラグインの呼び出しが同じスレッド（`CapacitorPlugins`）に積まれる。1つが重いと、通知の予約など他の呼び出しも全部待たされる。
