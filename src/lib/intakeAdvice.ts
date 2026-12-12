@@ -1,6 +1,6 @@
 import type { IntakeRecord, RecordDate } from "@/types/records";
 import { sumForBand } from "./aggregate";
-import { GOAL_ML, type BandNo } from "./constants";
+import { GOAL_ML, WATER_REMINDER_MINUTES, type BandNo } from "./constants";
 import {
   band,
   elapsedMinutesInRecordDay,
@@ -11,8 +11,11 @@ import {
 
 export type IntakeAdviceState = "urge" | "praise" | "caution";
 
-/** 最後の飲水記録（記録が1件も無ければ記録日開始=0:00）からこの分数以上経過したら「促す」 */
-const URGE_THRESHOLD_MIN = 3 * 60;
+/**
+ * 最後の飲水記録（記録が1件も無ければ記録日開始=0:00）からこの分数以上経過したら「促す」。
+ * Android 版の水分のおしらせ（reminders.ts）と同じ分数
+ */
+const URGE_THRESHOLD_MIN = WATER_REMINDER_MINUTES;
 
 /** 現在の帯に入ってからの経過分がこれ未満だとペース判定はしない（帯が変わった直後は実績が0に近く不安定なため） */
 const MIN_ELAPSED_FOR_PACE_MIN = 60;

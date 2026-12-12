@@ -183,8 +183,8 @@ test.describe("視覚回帰: settings", () => {
     await expect(page).toHaveScreenshot("settings-web.png", { fullPage: true });
   });
 
-  // Android 専用の画面: 通知の状態パネル（Web ビルドなので「Web では 通知は でません」の案内つき）＋
-  // ヘルスコネクト（オフ）＋バックアップ
+  // Android 専用の画面: 通知の状態パネル（Web ビルドなので「Web では 通知は でません」の案内つき。
+  // 下に「水分のおしらせ」のスイッチ）＋ヘルスコネクト（オフ）＋バックアップ
   test("settings-android", async ({ page }) => {
     await enableAndroidUi(page);
     await openSeeded(page, "/?tab=settings");

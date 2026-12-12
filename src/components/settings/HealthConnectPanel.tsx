@@ -43,11 +43,11 @@ export default function HealthConnectPanel() {
         data-on={enabled}
         disabled={busy}
         onClick={toggle}
-        className={styles.toggle}
+        className={settingsStyles.toggle}
       >
-        <span className={styles.toggleLabel}>ヘルスコネクトの値も見る</span>
-        <span className={styles.switchTrack}>
-          <span className={styles.switchKnob} />
+        <span className={settingsStyles.toggleLabel}>ヘルスコネクトの値も見る</span>
+        <span className={settingsStyles.switchTrack}>
+          <span className={settingsStyles.switchKnob} />
         </span>
       </button>
 

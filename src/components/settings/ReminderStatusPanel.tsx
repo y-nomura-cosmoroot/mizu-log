@@ -1,5 +1,6 @@
 "use client";
 
+import { WATER_QUIET_END_HOUR, WATER_QUIET_START_HOUR, WATER_REMINDER_MINUTES } from "@/lib/constants";
 import { IS_ANDROID_BUILD } from "@/native/buildTarget";
 import {
   openNotificationSettings,
@@ -27,14 +28,17 @@ function soundLabel(sound: NotifSound | null): string {
 
 /**
  * 通知の状態パネル（Android 版の「せってい」タブの先頭に出す）。
- * 通知の許可・いま鳴る通知の音・テスト通知・通知の音の設定をまとめて見せる。
+ * 通知の許可・いま鳴る通知の音・テスト通知・通知の音の設定と、「水分のおしらせ」のスイッチをまとめて見せる。
  * アプリのバージョンは出さない（使う人には不要。確認は 設定 ＞ アプリ ＞ みずログ で）。
  * 予約している件数は出さない（使う人が意識しなくてよいもの。確認は adb shell dumpsys alarm で）。
  * Web（dev/E2E のフラグ表示）では状態が取れないので、注記を出してボタンを押せなくする
+ * （水分のスイッチは押せる。保存だけで、通知は出ない）
  */
 export default function ReminderStatusPanel() {
   const notif = useUiStore((s) => s.notif);
   const showToast = useUiStore((s) => s.showToast);
+  const waterReminder = useUiStore((s) => s.waterReminder);
+  const setWaterReminder = useUiStore((s) => s.setWaterReminder);
   const off = !IS_ANDROID_BUILD;
   const { permission } = notif;
 
@@ -112,6 +116,28 @@ export default function ReminderStatusPanel() {
         >
           通知の音を変える
         </button>
+      </div>
+
+      <div className={styles.water}>
+        <button
+          data-testid="water-reminder-toggle"
+          role="switch"
+          aria-checked={waterReminder}
+          data-on={waterReminder}
+          onClick={() => setWaterReminder(!waterReminder)}
+          className={settingsStyles.toggle}
+        >
+          <span className={settingsStyles.toggleLabel}>水分のおしらせ</span>
+          <span className={settingsStyles.switchTrack}>
+            <span className={settingsStyles.switchKnob} />
+          </span>
+        </button>
+        <p className={styles.note}>
+          最後に水分を とってから {WATER_REMINDER_MINUTES / 60}時間たったら おしらせします
+          <span className={styles.keep}>
+            （{WATER_QUIET_START_HOUR}時〜{WATER_QUIET_END_HOUR}時は 出しません）
+          </span>
+        </p>
       </div>
 
       {notif.lastError && (

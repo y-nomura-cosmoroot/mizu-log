@@ -3,7 +3,8 @@
 import { sumForBand, sumForDay, sumForHour } from "@/lib/aggregate";
 import { getIntakeAdviceState } from "@/lib/intakeAdvice";
 import { uncheckedTimings } from "@/lib/meds";
-import { isHourMismatched, pad2, targetMinute } from "@/lib/time";
+import { isHourMismatched, targetMinute } from "@/lib/time";
+import { intakeToastText } from "@/lib/toastText";
 import { useAppStore } from "@/stores/useAppStore";
 import { useUiStore } from "@/stores/useUiStore";
 import type { IntakeKind } from "@/types/records";
@@ -42,10 +43,9 @@ export default function HomeTab() {
     const now = new Date();
     const minute = targetMinute(viewDate, selHour, now);
     const id = addIntake(kind, ml, viewDate, selHour, minute);
-    const label = kind === "water" ? "飲水" : "尿量";
     // 記録する時間がズレたままなら、トーストから直せるようにする
     showToast(
-      `${selHour}:${pad2(minute)} に ${label} +${ml}ml をきろくしました`,
+      intakeToastText(kind, ml, selHour, minute),
       isHourMismatched(viewDate, todayKey, selHour, nowHour)
         ? { kind: "intake", id, hour: nowHour, minute: now.getMinutes() }
         : undefined

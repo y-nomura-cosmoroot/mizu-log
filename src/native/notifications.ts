@@ -11,16 +11,26 @@
  */
 import { registerPlugin } from "@capacitor/core";
 import { LocalNotifications, type LocalNotificationSchema } from "@capacitor/local-notifications";
-import { TEST_NOTIFICATION_ID, type NotificationLike, type PlannedReminder } from "@/lib/reminders";
+import {
+  TEST_NOTIFICATION_ID,
+  type NotificationLike,
+  type PlannedReminder,
+  type ReminderActionType,
+} from "@/lib/reminders";
 import type { NotifSound, NotifStatus } from "@/stores/useUiStore";
 
 /**
  * 通知チャンネル。重要度・音・バイブなどは最初に作ったときだけ効き、あとは利用者しか変えられない
- * （アプリから変えるには id を変えるしかない）。2種類の通知（時間です / まだです）を1つにまとめる。
+ * （アプリから変えるには id を変えるしかない）。おくすりの2種類の通知（時間です / まだです）を1つにまとめる。
  * 音は指定しない = 端末の標準の通知音（プラグインの説明には「無音になる」とあるが、実際は
  * setSound を呼ばないだけなので Android の既定の通知音になる。エミュレーターで確認済み）
  */
 export const CHANNEL_ID = "med-reminder";
+/**
+ * 水分のおしらせのチャンネル。おくすりとは別にして、スマホの設定で音・オフを別々に変えられるようにする
+ * （せっていの「通知の音を変える」「テスト通知」はおくすりのチャンネルのまま）
+ */
+export const WATER_CHANNEL_ID = "water-reminder";
 /** 通知欄・ステータスバーの小さいアイコン（白抜き。scripts/generate-app-logo.mjs が作る） */
 const SMALL_ICON = "ic_stat_mizulog";
 /** 小さいアイコンの色（ロゴの青。globals.css の --c-primary-500 と同じ） */
@@ -42,6 +52,15 @@ const NotificationSettings = registerPlugin<NotificationSettingsPlugin>("Notific
 
 let channelReady = false;
 
+/** 2つのチャンネルで同じ設定 */
+const CHANNEL_COMMON = {
+  importance: 4, // 高: 音が鳴り、画面の上に出る
+  visibility: 1, // ロック画面にも出す（文言に薬の名前は入れていない）
+  vibration: true,
+  lights: true,
+  lightColor: ICON_COLOR,
+} as const;
+
 /** チャンネルを作る（アプリの起動ごとに1回。既にあれば端末は名前と説明だけ更新する） */
 export async function ensureChannel(): Promise<void> {
   if (channelReady) return;
@@ -49,13 +68,31 @@ export async function ensureChannel(): Promise<void> {
     id: CHANNEL_ID,
     name: "おくすりの通知",
     description: "おくすりの時間と、のみ忘れのおしらせ",
-    importance: 4, // 高: 音が鳴り、画面の上に出る
-    visibility: 1, // ロック画面にも出す（文言に薬の名前は入れていない）
-    vibration: true,
-    lights: true,
-    lightColor: ICON_COLOR,
+    ...CHANNEL_COMMON,
+  });
+  await LocalNotifications.createChannel({
+    id: WATER_CHANNEL_ID,
+    name: "水分の通知",
+    description: "最後に水分を とってから 3時間たったときの おしらせ",
+    ...CHANNEL_COMMON,
   });
   channelReady = true;
+}
+
+/** この起動で登録したボタンの組の ID（組の中身は ID から決まるので、同じ ID は登録し直さない） */
+const registeredActionTypes = new Set<string>();
+
+/**
+ * 通知のボタン（おくすりの「8:00 に のんだ」「いま のんだ」、水分の「+◯ml」）の組を登録する。
+ * この起動でまだ登録していない組だけ渡す。組はプラグインの保存領域に入り（アプリを閉じても残る）、
+ * 予約した通知を出すときに actionTypeId で読まれる。
+ * ボタンは押すとアプリが開き（PendingIntent.getActivity）、押した通知は通知欄から消える
+ */
+export async function ensureActionTypes(types: ReminderActionType[]): Promise<void> {
+  const fresh = types.filter((t) => !registeredActionTypes.has(t.id));
+  if (fresh.length === 0) return;
+  await LocalNotifications.registerActionTypes({ types: fresh });
+  for (const t of fresh) registeredActionTypes.add(t.id);
 }
 
 type Permission = NotifStatus["permission"];
@@ -127,9 +164,9 @@ export async function removeDelivered(ids: number[]): Promise<void> {
   await LocalNotifications.removeDeliveredNotificationsById({ ids });
 }
 
-function common(exact: boolean) {
+function common(exact: boolean, channelId: string = CHANNEL_ID) {
   return {
-    channelId: CHANNEL_ID,
+    channelId,
     smallIcon: SMALL_ICON,
     iconColor: ICON_COLOR,
     autoCancel: true,
@@ -147,7 +184,8 @@ export async function schedule(list: PlannedReminder[], exact: boolean): Promise
       // 省電力（Doze）中でも出す。ただし Doze 中は同じアプリで9分に1回まで
       schedule: { at: new Date(p.at), allowWhileIdle: true },
       extra: p.extra,
-      ...common(exact),
+      actionTypeId: p.actionTypeId,
+      ...common(exact, p.kind === "water" ? WATER_CHANNEL_ID : CHANNEL_ID),
     })),
   });
 }
@@ -168,10 +206,15 @@ export async function sendTest(exact: boolean): Promise<void> {
   });
 }
 
-/** 通知をタップしたとき。extra をそのまま渡す（テスト通知・読めない通知は呼び出し側で扱う） */
-export async function onTap(handler: (extra: unknown) => void): Promise<() => void> {
+/**
+ * 通知やそのボタンを押したとき。extra と、押したもの（actionId。通知そのものは "tap"、ボタンはその ID）を
+ * そのまま渡す（テスト通知・読めない通知は呼び出し側で扱う）
+ */
+export async function onTap(
+  handler: (extra: unknown, actionId: string | undefined) => void
+): Promise<() => void> {
   const h = await LocalNotifications.addListener("localNotificationActionPerformed", (a) => {
-    handler(a.notification?.extra);
+    handler(a.notification?.extra, a.actionId);
   });
   return () => void h.remove();
 }

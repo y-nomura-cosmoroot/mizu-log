@@ -15,7 +15,7 @@ paths:
 
 ```powershell
 npm run android:sync
-cd android; $env:ANDROID_HOME="C:\Android\Sdk"; .\gradlew.bat assembleDebug --console=plain; cd ..
+cd android; .\gradlew.bat assembleDebug --console=plain; cd ..   # SDK の場所は android/local.properties
 $adb="C:\Android\Sdk\platform-tools\adb.exe"   # adb は PATH に無い
 & $adb install -r android\app\build\outputs\apk\debug\app-debug.apk
 & $adb shell am start -n jp.ynomura.mizulog.debug/jp.ynomura.mizulog.MainActivity
@@ -33,6 +33,8 @@ $adb="C:\Android\Sdk\platform-tools\adb.exe"   # adb は PATH に無い
   保存済みのスナップショット（default_boot）を読むと、端末の中身がその時点まで戻る。コールドブートならアプリの記録と通知チャンネルの設定は残る
 - 起動したのに立ち上がらず、ログに `Showing crashdialog to get consent.` が出ていたら、前回のクラッシュレポートを Google に送るか尋ねるダイアログの返事待ちで止まっている。
   送らずに `%LOCALAPPDATA%\Temp\AndroidEmulator\emu-crash-*.db\reports\*.dmp` を別の場所へ移してから起動し直す
+- `adb emu kill` が効かずにエミュレーターのプロセスを止めたときは、直前に入れたアプリが消えていることがある（アプリの記録は残っていた）。
+  `adb shell pm list packages mizulog` で確かめて入れ直す
 - **E2E（`npx playwright test`）の前にはエミュレーターを止める**（約3.8GB 空く）。動かしたままだとビルドが遅くなり、
   webServer の 300 秒タイムアウトや、終了時の `browserContext.close: Protocol error` で落ちる（2026-12 に全体で13分かかり2件落ちた）。
   ユーザがエミュレーターを使っていることがあるので、止める前に確かめる
@@ -65,6 +67,29 @@ ws.onmessage = (m) => {
 
 CSS の当て方を試すだけなら、ここから `element.style.xxx = ...` を当ててスクリーンショットを撮れば、APK を作り直さずに見た目を確かめられる。
 
+## リリース版（署名・配布）
+
+配布の手順は [README の「Android 版」](../../README.md)、患者さん向けの手順書の下書きは [docs/guide/patient-guide.md](../../docs/guide/patient-guide.md)。
+
+- アプリ ID（`jp.ynomura.mizulog`）と `capacitor.config.ts` の appId を変えない。`android.scheme` / `server.hostname` も足さない
+  （localStorage の保存先が変わり、端末の記録が読めなくなる）
+- 署名鍵 `android/mizulog-release.jks` と `android/keystore.properties` は git に入れない（.gitignore 済み）。無くすと更新版を入れられない
+- 配布のたびに `android/app/build.gradle` の versionCode を上げてから `npm run android:apk`。
+  keystore.properties が無いと Gradle が止まる（未署名の APK を作らない。`build.gradle` の `gradle.taskGraph.whenReady`）
+- npm スクリプトから Gradle を呼ぶときは `.\gradlew.bat` と場所まで書く（package.json の中では JSON のエスケープで `.\\gradlew.bat`）。この PC の cmd はカレントディレクトリの `gradlew` を探さない
+  （`'gradlew' is not recognized`）
+- `android/local.properties`（git 管理外）に `sdk.dir` を書いてあるので、`ANDROID_HOME` を設定しなくてもビルドできる
+- Web だけのルートは `*.web.ts`（例 `src/app/api/ocr/route.web.ts`）。`next.config.ts` の `pageExtensions` で Android の静的書き出しから外れる
+- リリース版は WebView のデバッグ（chrome://inspect・CDP）につながらない。エミュレーターでは画面写真と座標タップで確かめる
+  （手順は [emulator-check skill](../skills/emulator-check/SKILL.md)）
+- `adb exec-out screencap` は操作の直後だと古い画面が返ることがある。`adb shell sleep 1.5` を挟んで撮る。
+  ヘルスコネクトの画面は写らない（前の画面が返る）ので、`timeout 30 adb shell uiautomator dump` で文字を読む
+  （みずログの画面を出している間は dump が終わらないことがある）
+- Git Bash から `adb push … /sdcard/…` するときは `MSYS_NO_PATHCONV=1` を付ける（`C:/Program Files/Git/sdcard/…` に化ける）
+- `dumpsys alarm` を `jp.ynomura.mizulog` で探すとデバッグ版（`.debug`）も混ざる。`jp.ynomura.mizulog}` で絞る
+- インストール・更新のたびに Play プロテクトの確認が出る。「アプリをスキャン」は APK を Google に送るので、確認作業でも患者さん向けの案内でも
+  「詳細」→「スキャンせずにインストール」を使う
+
 ## WebView でのファイルの保存・読み込み
 
 - **Capacitor の WebView には DownloadListener が無く、`<a download>`（Blob の URL）を押しても何も起きない**。
@@ -93,9 +118,32 @@ CSS の当て方を試すだけなら、ここから `element.style.xxx = ...` �
 - `schedule()` は、未許可だと勝手に許可ダイアログを出し、正確なアラームが拒否だと設定画面を開く。
   予約の前に必ず許可を確かめ、正確なアラームが使えなければ `isExactNotification: false` で予約する
 - `removeDeliveredNotificationsById` は、プラグインが保存している予約の記録も消す
-- 通知のタップ（`localNotificationActionPerformed`）は、リスナーを付けるまでプラグインが持っていてくれる
+- 通知のタップ（`localNotificationActionPerformed`）は、リスナーを付けるまでプラグインが持っていてくれる（アプリが終了していても、起動してから届く）
+- 通知のボタン（`registerActionTypes` の組 + 通知の `actionTypeId`）は `PendingIntent.getActivity` なので、**押すとアプリが開く**。
+  記録は WebView の中にしか無いので、開かずに記録はできない。押した通知は通知欄から消える。
+  押したボタンの ID は `localNotificationActionPerformed` の `actionId` に入る（ふつうのタップは `"tap"`）
+- ボタンの組はプラグインの保存領域に入り、**通知を出すときに**読まれる。ボタンの文字は通知ごとには渡せない（組の文字が出る）。
+  組ごとに保存ファイル（SharedPreferences `ACTION_TYPE_STORE<組の ID>`）ができて、消す API は無い
 - 通知チャンネルの設定（音・重要度など）は作った後で変えられない。変えるならアプリを入れ直すか、別の ID で作る
 - 通知 ID 1 はテスト通知用（`reminderId` は 2 以上を返す）
+
+## 通知の種類（みずログ側の決まり）
+
+- チャンネルは2つ: `med-reminder`「おくすりの通知」と `water-reminder`「水分の通知」（[docs/plans/08](../../docs/plans/08-water-reminder.md)）。
+  せっていの「通知の音を変える」「テスト通知」、音の名前の表示、チャンネルがオフの警告は `med-reminder` だけを見る
+- おくすりと水分は同じ `planReminders` の一覧で ID を振る（別々に振ると ID が重なることがある）
+- 水分のおしらせの予約キーは `water|<最後の飲水の時刻>`。通知欄の掃除（`deliveredToClear`）はこのキーが変わったか（あとで飲んだ）で判定する。
+  時刻を過ぎて計画から外れた通知を「計画に無いから」で消すと、出た直後の同期で消えてしまう
+- `dumpsys notification` で `channel=water-reminder` を探せば、水分の通知かどうか分かる
+- 通知のボタン（[docs/plans/09](../../docs/plans/09-notification-actions.md)）: おくすり（時間です・まだです）は「8:00 に のんだ」「いま のんだ」、水分は「+100ml」「+150ml」「+200ml」。
+  押されたものからやることを決めるのは `resolveTap`（`src/lib/reminders.ts`）。テスト通知にはボタンを付けない
+- おくすりのボタンの文字に飲む時刻を入れるため、組を飲む時刻ごとに分けている（`mizu-log-med-0800`）。
+  予約の直前に、その起動でまだ登録していない組だけ登録する（`reminderSync.ts` → `ensureActionTypes(reminderActionTypes(schedule))`）。
+  飲む時刻は通知の extra（`dueHour`・`dueMinute`）にも入れ、「8:00 に のんだ」はそれで記録する
+- 予約の指紋（`fingerprint`）に `actionTypeId` を入れている。入れないと、ボタンの組が変わる前に予約した通知が予約し直されず、古いボタン（または無し）で出る
+- 通知の「のんだ」はアプリのボタン（切り替え）と違い、すでに のんだ なら何もしない（`hasCheck` で確かめてから `toggleMedCheck`）。押し直しで外れないように
+- 通知のボタンから開いたときのトーストは、画面が見えてから（`visibilitychange` → `requestAnimationFrame` 2回）4秒出す（`reminderSync.ts` の `toastWhenVisible`）。
+  ボタンを押してから WebView が見えるまで1〜2秒かかり、すぐ出すと見えないうちに消える
 
 ## ヘルスコネクト（@capgo/capacitor-health 8.14.1）のクセ
 

@@ -9,6 +9,7 @@
     "android:sync": "npm run build:android && cap sync android",
     "android:open": "cap open android",
     "android:run": "npm run android:sync && cap run android",
+    "android:apk": "npm run android:sync && cd android && .\\gradlew.bat assembleRelease",
     "android:assets": "node scripts/generate-app-logo.mjs && capacitor-assets generate --android --iconBackgroundColor \"#ffffff\" --splashBackgroundColor \"#f5fbff\"",
     "start": "next start",
     "lint": "eslint",
@@ -17,6 +18,7 @@
     "e2e": "playwright test",
     "e2e:ui": "playwright test --ui",
     "generate:drug-list": "node scripts/generate-drug-reference-list.js",
+    "guide:pdf": "node scripts/generate-guide-pdf.mjs",
     "postinstall": "patch-package"
   },
   "dependencies": {
@@ -40,6 +42,7 @@
     "cross-env": "^10.1.0",
     "eslint": "^9",
     "eslint-config-next": "16.3.1",
+    "markdown-it": "^15.0.3",
     "patch-package": "^8.0.1",
     "typescript": "^5",
     "vitest": "^4.1.10"

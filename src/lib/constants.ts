@@ -21,6 +21,12 @@ export const TOAST_MS = 2200;
  */
 export const TOAST_FIX_MS = 5000;
 
+/**
+ * 通知のボタンで記録したときのトースト表示時間(ms)。通知から戻ってきた直後は画面に目が向いていないので長め
+ * （出すのはアプリの画面が見えてから。reminderSync.ts）
+ */
+export const TOAST_NOTIFICATION_MS = 4000;
+
 /** タイミングマスタの初期値（名前。曜日は全曜日で作る） */
 export const DEFAULT_TIMINGS = ["朝", "昼", "晩"];
 
@@ -50,6 +56,19 @@ export const REMINDER_HORIZON_DAYS = 14;
 
 /** 一度に予約する通知の上限（Android はアプリごとに500件まで） */
 export const REMINDER_MAX_SCHEDULED = 200;
+
+/**
+ * 水分のおしらせ（Android 版）: 最後に水を飲んだ記録からこの分数で1回だけ出す。
+ * ホームの吹き出しの「促す」もこの分数（intakeAdvice.ts）
+ */
+export const WATER_REMINDER_MINUTES = 3 * 60;
+
+/** 水分のおしらせを出さない時間帯（WATER_QUIET_START_HOUR:00〜WATER_QUIET_END_HOUR:00 の手前。朝にも回さない） */
+export const WATER_QUIET_START_HOUR = 22;
+export const WATER_QUIET_END_HOUR = 7;
+
+/** 水分のおしらせのボタン（押すとその量を水として記録する）。Android の通知のボタンは3つまで */
+export const WATER_ACTION_AMOUNTS = [100, 150, 200];
 
 /** 薬の量の単位の選択肢 */
 export const DOSE_UNITS = ["錠", "袋", "mg", "g"] as const;

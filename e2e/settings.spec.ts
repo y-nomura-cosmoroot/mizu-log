@@ -31,12 +31,13 @@ test.describe("せっていタブ", () => {
     await expect(page.getByTestId("sel-hour-toggle")).toBeVisible();
   });
 
-  test("Web 版: バックアップのパネルだけが出て、通知のパネルは出ない", async ({ page }) => {
+  test("Web 版: バックアップのパネルだけが出て、通知のパネル（水分のおしらせを含む）は出ない", async ({ page }) => {
     await openApp(page, undefined, "/?tab=settings");
     await expect(page.getByTestId("backup-panel")).toBeVisible();
     await expect(page.getByTestId("backup-export")).toHaveText("きろくをバックアップ");
     await expect(page.getByTestId("backup-import")).toHaveText("きろくをバックアップから復元");
     await expect(page.getByTestId("notif-panel")).toHaveCount(0);
+    await expect(page.getByTestId("water-reminder-toggle")).toHaveCount(0);
   });
 
   test("Android の画面: 通知のパネルは せっていタブに出て、マスタ編集には出ない", async ({ page }) => {
@@ -54,5 +55,27 @@ test.describe("せっていタブ", () => {
     // タイミングごとの通知設定はマスタ編集に残る
     await expect(page.getByTestId("timing-reminder-朝")).toBeVisible();
     await expect(page.getByTestId("notif-panel")).toHaveCount(0);
+  });
+
+  test("Android の画面: 「水分のおしらせ」は初期オン、オフにすると再読み込みしてもオフ", async ({ page }) => {
+    await enableAndroidUi(page);
+    await openApp(page, undefined, "/?tab=settings");
+    const toggle = page.getByTestId("water-reminder-toggle");
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByTestId("notif-panel")).toContainText(
+      "最後に水分を とってから 3時間たったら おしらせします（22時〜7時は 出しません）"
+    );
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-checked", "false");
+    expect(await page.evaluate(() => localStorage.getItem("mizu-log.waterReminder"))).toBe("0");
+    await page.reload();
+    await expect(page.getByTestId("water-reminder-toggle")).toHaveAttribute("aria-checked", "false");
+
+    // オンに戻すと端末の設定から消える（無い = オン）
+    await page.getByTestId("water-reminder-toggle").click();
+    await expect(page.getByTestId("water-reminder-toggle")).toHaveAttribute("aria-checked", "true");
+    expect(await page.evaluate(() => localStorage.getItem("mizu-log.waterReminder"))).toBeNull();
   });
 });

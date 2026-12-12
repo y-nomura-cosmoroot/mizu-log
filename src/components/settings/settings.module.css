@@ -4,3 +4,62 @@
   font-weight: var(--fw-bold);
   color: var(--c-muted-500);
 }
+
+/*
+ * オン/オフのスイッチ（「ヘルスコネクトの値も見る」「水分のおしらせ」）: 左に文言、右にスイッチ
+ * （Header の「月ごとに見る」と同じ作り）。<button role="switch" data-on> に付ける
+ */
+.toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  border: none;
+  background: none;
+  padding: 2px 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.toggle:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.toggleLabel {
+  font-size: var(--fs-14);
+  font-weight: var(--fw-bold);
+  color: var(--c-ink);
+}
+
+.switchTrack {
+  flex-shrink: 0;
+  display: block;
+  position: relative;
+  width: 40px;
+  height: 24px;
+  border-radius: var(--r-pill);
+  background: var(--c-disabled);
+  transition: background 0.2s ease;
+}
+
+.switchKnob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-full);
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(21, 50, 75, 0.3);
+  transition: transform 0.2s ease;
+}
+
+.toggle[data-on="true"] .switchTrack {
+  background: var(--c-primary-500);
+}
+
+.toggle[data-on="true"] .switchKnob {
+  transform: translateX(16px);
+}

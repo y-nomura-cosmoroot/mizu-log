@@ -93,3 +93,18 @@
   opacity: 0.4;
   cursor: default;
 }
+
+/* 「水分のおしらせ」: おくすりの通知の設定（上のボタン）と線で分ける */
+.water {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--c-line-soft);
+}
+
+/* 「（22時〜7時は 出しません）」を途中で折り返さない（入らなければ かっこごと次の行へ） */
+.keep {
+  white-space: nowrap;
+}

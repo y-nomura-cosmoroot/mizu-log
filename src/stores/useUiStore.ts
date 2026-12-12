@@ -114,6 +114,29 @@ const initialNotif: NotifStatus = {
 const TABS: Tab[] = ["home", "input", "meds", "history", "settings"];
 const SUBS: HistSub[] = ["water", "vital", "meds"];
 
+/**
+ * せっていの「水分のおしらせ」（Android 版。端末ごと）。"0" でオフ、無ければオン。
+ * 許可と同じく端末ごとの設定なので、バックアップ・復元には含めない
+ */
+const WATER_REMINDER_KEY = "mizu-log.waterReminder";
+
+function loadWaterReminder(): boolean {
+  try {
+    return window.localStorage.getItem(WATER_REMINDER_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+function saveWaterReminder(on: boolean): void {
+  try {
+    if (on) window.localStorage.removeItem(WATER_REMINDER_KEY);
+    else window.localStorage.setItem(WATER_REMINDER_KEY, "0");
+  } catch {
+    // 保存できなくても今回の切り替えは効く
+  }
+}
+
 function writeUrl(tab: Tab, histSub: HistSub) {
   if (typeof window === "undefined") return;
   const url = tab === "history" ? `?tab=${tab}&sub=${histSub}` : `?tab=${tab}`;
@@ -152,9 +175,11 @@ interface UiStore {
   movedTiming: string | null;
   movedMedId: string | null;
   notif: NotifStatus;
+  /** せっていの「水分のおしらせ」（端末ごと。localStorage mizu-log.waterReminder） */
+  waterReminder: boolean;
   health: HealthState;
 
-  /** 初回マウント時: URLと現在時刻からUI状態を初期化 */
+  /** 初回マウント時: URL・現在時刻・端末ごとの設定からUI状態を初期化 */
   init: (now: Date) => void;
   /**
    * 「今日」と「いま何時か」を現在時刻に合わせる（表示復帰時・1分ごとに呼ぶ）。
@@ -176,8 +201,8 @@ interface UiStore {
   setHourDropOpen: (v: boolean) => void;
   setCalOpen: (v: boolean) => void;
   setCalYM: (ym: number | null) => void;
-  /** fix を渡すと「◯時になおす」つきになり、押す時間を見込んで表示も長くなる */
-  showToast: (msg: string, fix?: ToastFix) => void;
+  /** fix を渡すと「◯時になおす」つきになり、押す時間を見込んで表示も長くなる。ms で表示時間を指定できる */
+  showToast: (msg: string, fix?: ToastFix, ms?: number) => void;
   openSheet: (sheet: Exclude<SheetState, null>) => void;
   patchSheet: (patch: Partial<Exclude<SheetState, null>>) => void;
   closeSheet: () => void;
@@ -198,6 +223,8 @@ interface UiStore {
    */
   handleBack: () => boolean;
   setNotif: (patch: Partial<NotifStatus>) => void;
+  /** 「水分のおしらせ」の切り替え（localStorage にも残す） */
+  setWaterReminder: (on: boolean) => void;
   setHealth: (patch: Partial<HealthState>) => void;
   /** 読んだ値を入れる（scope: month = 体温・血圧・体重の月 / day = 心拍数の日） */
   putHealthCache: (scope: "month" | "day", key: string, vitals: HealthVital[], at: number) => void;
@@ -210,6 +237,8 @@ interface UiStore {
    * 開いていたシート・ポップアップ・マスタ編集は閉じる（すぐ「のんだ！」を押せるように）
    */
   openMedsFromNotification: (date: RecordDate, now: Date) => void;
+  /** 水分のおしらせをタップして開いたとき: 今日の「飲水量/尿量」タブを今の時で開く（閉じるものは上と同じ） */
+  openHomeFromNotification: (now: Date) => void;
 }
 
 const emptyVitalInput: VitalInput = { temp: "", bpSys: "", bpDia: "", pulse: "", weight: "" };
@@ -241,22 +270,26 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   movedTiming: null,
   movedMedId: null,
   notif: initialNotif,
+  waterReminder: true,
   health: initialHealth,
 
   init: (now) => {
     let tab: Tab = "home";
     let histSub: HistSub = "water";
+    let waterReminder = true;
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const t = params.get("tab");
       const s = params.get("sub");
       if (t && (TABS as string[]).includes(t)) tab = t as Tab;
       if (s && (SUBS as string[]).includes(s)) histSub = s as HistSub;
+      waterReminder = loadWaterReminder();
     }
     set({
       ready: true,
       tab,
       histSub,
+      waterReminder,
       viewDate: getRecordDate(now),
       todayKey: getRecordDate(now),
       selHour: now.getHours(),
@@ -304,10 +337,10 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   setHourDropOpen: (v) => set({ hourDropOpen: v }),
   setCalOpen: (v) => set({ calOpen: v, calYM: null }),
   setCalYM: (ym) => set({ calYM: ym }),
-  showToast: (msg, fix) => {
+  showToast: (msg, fix, ms) => {
     clearTimeout(toastTimer);
     set({ toast: { msg, fix } });
-    toastTimer = setTimeout(() => set({ toast: null }), fix ? TOAST_FIX_MS : TOAST_MS);
+    toastTimer = setTimeout(() => set({ toast: null }), ms ?? (fix ? TOAST_FIX_MS : TOAST_MS));
   },
   openSheet: (sheet) => set({ sheet }),
   patchSheet: (patch) =>
@@ -372,6 +405,10 @@ export const useUiStore = create<UiStore>()((set, get) => ({
     }
   },
   setNotif: (patch) => set((s) => ({ notif: { ...s.notif, ...patch } })),
+  setWaterReminder: (on) => {
+    saveWaterReminder(on);
+    set({ waterReminder: on });
+  },
   setHealth: (patch) => set((s) => ({ health: { ...s.health, ...patch } })),
   putHealthCache: (scope, key, vitals, at) =>
     set((s) =>
@@ -397,19 +434,27 @@ export const useUiStore = create<UiStore>()((set, get) => ({
     const today = getRecordDate(now);
     // 未来の記録日は開けない（通知は飲む時刻以降に出るので通常は起きない）
     const viewDate = date && date <= today ? date : today;
-    set({
-      tab: "meds",
-      viewDate,
-      todayKey: today,
-      selHour: now.getHours(),
-      nowHour: now.getHours(),
-      medsMasterMode: false,
-      sheet: null,
-      cameraSheet: null,
-      calOpen: false,
-      calYM: null,
-      hourDropOpen: false,
-    });
+    set({ ...fromNotification(now, viewDate), tab: "meds" });
     writeUrl("meds", get().histSub);
   },
+  openHomeFromNotification: (now) => {
+    set({ ...fromNotification(now, getRecordDate(now)), tab: "home" });
+    writeUrl("home", get().histSub);
+  },
 }));
+
+/** 通知をタップして開いたときの共通: 表示日・記録する時間をそろえ、開いていたものを閉じる */
+function fromNotification(now: Date, viewDate: RecordDate) {
+  return {
+    viewDate,
+    todayKey: getRecordDate(now),
+    selHour: now.getHours(),
+    nowHour: now.getHours(),
+    medsMasterMode: false,
+    sheet: null,
+    cameraSheet: null,
+    calOpen: false,
+    calYM: null,
+    hourDropOpen: false,
+  } satisfies Partial<UiStore>;
+}

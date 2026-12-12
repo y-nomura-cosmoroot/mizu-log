@@ -53,6 +53,13 @@ android {
     }
 }
 
+// 未署名のリリース APK を作って配ってしまわないよう、keystore.properties が無いままリリース版を作ろうとしたら止める
+gradle.taskGraph.whenReady { graph ->
+    if (!keystorePropertiesFile.exists() && graph.allTasks.any { it.name == "packageRelease" }) {
+        throw new GradleException("android/keystore.properties がありません。署名鍵を用意してからリリース版を作ってください（README の「Android 版」）")
+    }
+}
+
 repositories {
     flatDir{
         dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'

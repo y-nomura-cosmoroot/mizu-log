@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { IS_ANDROID_BUILD, SHOW_CAMERA_OCR } from "@/native/buildTarget";
 import { startHealth } from "@/native/healthClient";
 import { useAppStore } from "@/stores/useAppStore";
@@ -49,6 +49,12 @@ export default function AppShell() {
       clearInterval(id);
     };
   }, [syncDay]);
+
+  // タブを切り替えたら一番上から見せる。前のタブで下まで動かした位置が残ると、
+  // 飲み忘れの帯や助言の吹き出しが上に隠れる。描いた後・画面に出る前に戻す（一瞬ずれて見えないように）
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [tab]);
 
   return (
     <div className={styles.shell}>
