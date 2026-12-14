@@ -1,6 +1,6 @@
 // 患者さん向けの手順書 docs/guide/patient-guide.md から、配る PDF（docs/guide/patient-guide.pdf）を作る。
 // - 「配る人（スタッフ）へ」の章と、冒頭の「下書きです…」の注記は外す
-// - 題の下に、アプリの版（android/app/build.gradle の versionName）と作った年月を入れる
+// - 題の下に、アプリのバージョン（android/app/build.gradle の versionName。せっていタブのいちばん下と同じ）と作った年月を入れる
 // - 写真（docs/guide/images）はそのまま入れる。フォントは BIZ UDPゴシック（Windows に入っているもの。PDF に埋め込まれる）
 // md を Playwright の Chromium で印刷する。手順書を直したら、作り直して PDF も一緒にコミットする。
 // 使い方: npm run guide:pdf
@@ -30,7 +30,7 @@ if (!STAFF_SECTION.test(md)) {
 md = md.replace(STAFF_SECTION, "\n").replace(/^> 下書きです.*\r?\n/m, "");
 
 const now = new Date();
-const subtitle = `アプリの版 ${versionName} ・ ${now.getFullYear()}年${now.getMonth() + 1}月`;
+const subtitle = `バージョン ${versionName} ・ ${now.getFullYear()}年${now.getMonth() + 1}月`;
 const body = new MarkdownIt().render(md).replace(/(<\/h1>)/, `$1\n<p class="ver">${subtitle}</p>`);
 
 const css = `

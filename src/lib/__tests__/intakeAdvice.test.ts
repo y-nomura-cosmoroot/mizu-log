@@ -105,7 +105,7 @@ describe("getIntakeAdviceState（帯が変わった直後は1時間はペース�
     expect(getIntakeAdviceState([water(7, 50, 50)], D, 50, at(8, 59))).toBeNull();
   });
   it("9:00(帯2に入って60分)からはペース判定が始まる", () => {
-    expect(getIntakeAdviceState([water(8, 50, T2)], D, T2, at(9, 0))).toBe("caution");
+    expect(getIntakeAdviceState([water(8, 50, T2 + 50)], D, T2 + 50, at(9, 0))).toBe("caution");
   });
   it("16:00ちょうど(帯3に入った直後)はnull", () => {
     expect(getIntakeAdviceState([water(15, 50, 50)], D, 50, at(16, 0))).toBeNull();
@@ -114,14 +114,18 @@ describe("getIntakeAdviceState（帯が変わった直後は1時間はペース�
     expect(getIntakeAdviceState([water(15, 50, 50)], D, 50, at(16, 59))).toBeNull();
   });
   it("17:00(帯3に入って60分)からはペース判定が始まる", () => {
-    expect(getIntakeAdviceState([water(16, 50, T3)], D, T3, at(17, 0))).toBe("caution");
+    expect(getIntakeAdviceState([water(16, 50, T3 + 50)], D, T3 + 50, at(17, 0))).toBe("caution");
   });
 });
 
 describe("getIntakeAdviceState（帯1=0〜7時のペース判定）", () => {
   // 直近10分前に記録があることにして「促す」判定より先にペース判定を確認する
-  it("目安ちょうど(1.0倍)は注意", () => {
-    expect(getIntakeAdviceState([water(0, 50, T1)], D, T1, at(1, 0))).toBe("caution");
+  it("目安ちょうど(1.0倍)は目安どおりなので褒める", () => {
+    expect(getIntakeAdviceState([water(0, 50, T1)], D, T1, at(1, 0))).toBe("praise");
+  });
+  it("目安を超えていれば注意", () => {
+    const ml = T1 + 50;
+    expect(getIntakeAdviceState([water(0, 50, ml)], D, ml, at(1, 0))).toBe("caution");
   });
   it("目安の0.7倍は褒める", () => {
     const ml = praiseMl(T1);
@@ -137,8 +141,8 @@ describe("getIntakeAdviceState（帯1=0〜7時のペース判定）", () => {
 });
 
 describe("getIntakeAdviceState（帯2=8〜15時のペース判定）", () => {
-  it("目安ちょうど(1.0倍)は注意", () => {
-    expect(getIntakeAdviceState([water(8, 50, T2)], D, T2, at(9, 0))).toBe("caution");
+  it("目安ちょうど(1.0倍)は目安どおりなので褒める", () => {
+    expect(getIntakeAdviceState([water(8, 50, T2)], D, T2, at(9, 0))).toBe("praise");
   });
   it("目安の0.7倍は褒める", () => {
     const ml = praiseMl(T2);
@@ -153,8 +157,9 @@ describe("getIntakeAdviceState（帯2=8〜15時のペース判定）", () => {
     expect(getIntakeAdviceState([water(8, 50, ml)], D, ml, at(9, 0))).toBe("caution");
   });
   it("帯内の複数記録は合算して判定する", () => {
-    const intakes = [water(8, 10, T2 - 100), water(11, 50, 100)];
-    expect(getIntakeAdviceState(intakes, D, T2, at(12, 0))).toBe("caution");
+    // どちらの記録も1件だけでは目安以下、合算すると目安を50ml超える
+    const intakes = [water(8, 10, T2 - 100), water(11, 50, 150)];
+    expect(getIntakeAdviceState(intakes, D, T2 + 50, at(12, 0))).toBe("caution");
   });
   it("前の帯(帯1)の実績は帯2のペースに含めない", () => {
     // 帯1で目安超えでも、帯2に入って1時間後の帯2実績が少なければ帯2としてはnull
@@ -164,8 +169,12 @@ describe("getIntakeAdviceState（帯2=8〜15時のペース判定）", () => {
 });
 
 describe("getIntakeAdviceState（帯3=16〜23時のペース判定）", () => {
-  it("目安ちょうど(1.0倍)は注意", () => {
-    expect(getIntakeAdviceState([water(16, 50, T3)], D, T3, at(17, 0))).toBe("caution");
+  it("目安ちょうど(1.0倍)は目安どおりなので褒める", () => {
+    expect(getIntakeAdviceState([water(16, 50, T3)], D, T3, at(17, 0))).toBe("praise");
+  });
+  it("目安を超えていれば注意", () => {
+    const ml = T3 + 50;
+    expect(getIntakeAdviceState([water(16, 50, ml)], D, ml, at(17, 0))).toBe("caution");
   });
   it("目安の0.7倍は褒める", () => {
     const ml = praiseMl(T3);
@@ -177,15 +186,25 @@ describe("getIntakeAdviceState（帯3=16〜23時のペース判定）", () => {
   });
 });
 
-describe("getIntakeAdviceState（日合計が目標以上なら、帯をまたいでも注意のまま）", () => {
-  it("15:00に2000ml飲んで帯3に入った直後(16:00)でも、帯切替直後の判定停止より優先して注意", () => {
-    expect(getIntakeAdviceState([water(15, 0, GOAL_ML)], D, GOAL_ML, at(16, 0))).toBe(
-      "caution"
-    );
+describe("getIntakeAdviceState（日合計が目標を超えたら、帯をまたいでも注意のまま）", () => {
+  it("15:00に2050ml飲んで帯3に入った直後(16:00)でも、帯切替直後の判定停止より優先して注意", () => {
+    const ml = GOAL_ML + 50;
+    expect(getIntakeAdviceState([water(15, 0, ml)], D, ml, at(16, 0))).toBe("caution");
   });
-  it("帯3単独の実績(50ml)は褒める水準にも届かないが、2件合算の日合計2000mlが優先され注意", () => {
+  it("帯3単独の実績(100ml)は褒める水準にも届かないが、2件合算の日合計2050mlが優先され注意", () => {
+    const intakes = [water(15, 0, GOAL_ML - 50), water(16, 10, 100)];
+    expect(getIntakeAdviceState(intakes, D, GOAL_ML + 50, at(17, 0))).toBe("caution");
+  });
+  it("日合計がちょうど目標(2000ml)は正常の範囲なので注意にしない（16:00は帯切替直後なのでnull）", () => {
+    expect(getIntakeAdviceState([water(15, 0, GOAL_ML)], D, GOAL_ML, at(16, 0))).toBeNull();
+  });
+  it("日合計がちょうど目標(2000ml)なら帯のペース判定に進む（帯3は50mlなのでnull）", () => {
     const intakes = [water(15, 0, GOAL_ML - 50), water(16, 10, 50)];
-    expect(getIntakeAdviceState(intakes, D, GOAL_ML, at(17, 0))).toBe("caution");
+    expect(getIntakeAdviceState(intakes, D, GOAL_ML, at(17, 0))).toBeNull();
+  });
+  it("帯ごとの目安どおり(300+850+850=2000ml)に飲んだ日は、注意にならず褒める", () => {
+    const intakes = [water(6, 0, T1), water(12, 0, T2), water(22, 0, T3)];
+    expect(getIntakeAdviceState(intakes, D, GOAL_ML, at(22, 30))).toBe("praise");
   });
   it("日合計が目標未満なら帯のペース判定に進む", () => {
     const intakes = [water(15, 0, GOAL_ML - 100), water(16, 10, 50)];

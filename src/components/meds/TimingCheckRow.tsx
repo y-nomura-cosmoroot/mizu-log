@@ -2,8 +2,15 @@
 
 import { useState } from "react";
 import { ALL_WEEKDAYS, WEEKDAY_ORDER } from "@/lib/constants";
-import { reminderSummary } from "@/lib/reminders";
-import { WEEKDAY_LABELS, getRecordDate, targetMinute, weekdayIndexOf } from "@/lib/time";
+import { dueCheckTime, reminderSummary } from "@/lib/reminders";
+import {
+  WEEKDAY_LABELS,
+  getRecordDate,
+  isCurrentHour,
+  pad2,
+  targetMinute,
+  weekdayIndexOf,
+} from "@/lib/time";
 import { showAndroidUi } from "@/native/buildTarget";
 import { useAppStore } from "@/stores/useAppStore";
 import { useUiStore } from "@/stores/useUiStore";
@@ -57,6 +64,15 @@ export default function TimingCheckRow({
     androidUi && timing.reminder && !inactive
       ? reminderSummary(timing.reminder, viewDate, timings, medChecks, medCheckMinutes)
       : null;
+  // おしらせの時刻を過ぎていれば「8:00 に のんだ！」も出す（通知のボタンと同じ2択にする）
+  const now = new Date();
+  const dueTime =
+    androidUi && timing.reminder && !inactive && !checked
+      ? dueCheckTime(timing.reminder, viewDate, timings, medChecks, medCheckMinutes, selHour, now)
+      : null;
+  const toggleDue = () => dueTime && toggleMedCheck(viewDate, name, dueTime.hour, dueTime.minute);
+  // 2択のときの「のんだ！」の上に添える言葉。上の時の欄を今と違う時にしていたら「いま」ではないので、その時を出す
+  const drankWhen = isCurrentHour(viewDate, selHour, now) ? "いま" : `${selHour}時に`;
 
   return (
     <div
@@ -89,7 +105,7 @@ export default function TimingCheckRow({
             <MedDoseList medicines={medicines} timing={name} size="sm" layout="stacked" />
           </div>
         </div>
-        {!checked && !inactive && (
+        {!checked && !inactive && !dueTime && (
           <button
             data-testid={`drank-btn-${name}`}
             onClick={toggle}
@@ -97,6 +113,31 @@ export default function TimingCheckRow({
           >
             のんだ！
           </button>
+        )}
+        {/* おしらせの時刻を過ぎていれば2択。「のんだ！」は1つのときと同じ大きさのまま、上に小さく「8:00 に」「いま」を添えて縦に並べる
+            （添えた文字もボタンの中なので、文字の所を押しても記録できる） */}
+        {!checked && !inactive && dueTime && (
+          <div className={styles.drankChoices}>
+            <button
+              data-testid={`drank-due-btn-${name}`}
+              data-on-time="true"
+              onClick={toggleDue}
+              className={styles.drankChoice}
+            >
+              <span className={styles.drankWhen}>
+                {dueTime.hour}:{pad2(dueTime.minute)} に
+              </span>
+              <span className={`${styles.drankBtn} ${styles.drankPill}`}>のんだ！</span>
+            </button>
+            <button
+              data-testid={`drank-btn-${name}`}
+              onClick={toggle}
+              className={styles.drankChoice}
+            >
+              <span className={styles.drankWhen}>{drankWhen}</span>
+              <span className={`${styles.drankBtn} ${styles.drankPill}`}>のんだ！</span>
+            </button>
+          </div>
         )}
         {/* チェック済みなら「のんだ！」の位置に飲んだ時を出す（表示のみ。解除は左の ✓ で行う） */}
         {checked && (

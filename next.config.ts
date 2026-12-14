@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import type { NextConfig } from "next";
 
 /**
@@ -6,12 +8,25 @@ import type { NextConfig } from "next";
  */
 const target = process.env.BUILD_TARGET === "android" ? "android" : "web";
 
+/**
+ * アプリのバージョン（android/app/build.gradle の versionName）。せっていタブのいちばん下に出す（Android 版だけ）。
+ * 手順書の PDF の表紙と同じところから読むので、APK・画面・手順書でずれない。読めなければ空（出さない）
+ */
+function readAppVersion(): string {
+  try {
+    const gradle = readFileSync(path.join(process.cwd(), "android/app/build.gradle"), "utf8");
+    return /versionName\s+"([^"]+)"/.exec(gradle)?.[1] ?? "";
+  } catch {
+    return "";
+  }
+}
+
 const common: NextConfig = {
   // dev時の左下インジケーターがボトムナビ(nav-home)へのクリックを遮り
   // E2Eが失敗するため無効化する（本番ビルドには影響しない）
   devIndicators: false,
   // クライアントが出し分けに使う（src/native/buildTarget.ts）。ビルド時に埋め込まれる
-  env: { NEXT_PUBLIC_BUILD_TARGET: target },
+  env: { NEXT_PUBLIC_BUILD_TARGET: target, NEXT_PUBLIC_APP_VERSION: readAppVersion() },
 };
 
 const nextConfig: NextConfig =

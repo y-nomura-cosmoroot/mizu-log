@@ -186,6 +186,88 @@ test.describe("通知設定（Android 専用の画面）", () => {
   });
 });
 
+test.describe("おしらせの時刻を過ぎたときの2択（「8:00 に のんだ！」「いま のんだ！」）", () => {
+  // 朝 = 8:00 におしらせ、昼 = おしらせなし。薬は無くてよい
+  const seed = {
+    state: {
+      intakes: [],
+      vitals: [],
+      flags: [],
+      medChecks: {},
+      medCheckMinutes: {},
+      timings: [
+        { name: "朝", weekdays: ALL, reminder: { kind: "time", hour: 8, minute: 0 } },
+        { name: "昼", weekdays: ALL },
+      ],
+      medicines: [],
+    },
+    version: 3,
+  };
+
+  async function openSeededMeds(page: Page, time: string, android = true) {
+    if (android) await enableAndroidUi(page);
+    await page.addInitScript(
+      ([k, v]) => localStorage.setItem(k, v),
+      ["mizu-log", JSON.stringify(seed)] as const
+    );
+    await openApp(page, new Date(time), "/?tab=meds");
+  }
+
+  test("おしらせの時刻を過ぎると2択になり、時刻どおりの方は緑（data-on-time）", async ({ page }) => {
+    await openSeededMeds(page, "2026-08-14T13:30:00+09:00");
+    await expect(page.getByTestId("drank-due-btn-朝")).toHaveText("8:00 にのんだ！");
+    await expect(page.getByTestId("drank-due-btn-朝")).toHaveAttribute("data-on-time", "true");
+    await expect(page.getByTestId("drank-btn-朝")).toHaveText("いまのんだ！");
+    // おしらせの無い昼は、今までどおり「のんだ！」1つ
+    await expect(page.getByTestId("drank-due-btn-昼")).toHaveCount(0);
+    await expect(page.getByTestId("drank-btn-昼")).toHaveText("のんだ！");
+  });
+
+  test("「8:00 に のんだ！」は 8:00 で記録する", async ({ page }) => {
+    await openSeededMeds(page, "2026-08-14T13:30:00+09:00");
+    await page.getByTestId("drank-due-btn-朝").click();
+    await expect(page.getByTestId("timing-taken-朝")).toHaveText("8時にのんだ");
+    await expect.poll(async () => (await storedState(page))?.medChecks).toEqual({ [RD]: { 朝: 8 } });
+    await expect
+      .poll(async () => (await storedState(page))?.medCheckMinutes)
+      .toEqual({ [RD]: { 朝: 0 } });
+    // のんだ になったら2択は消える
+    await expect(page.getByTestId("drank-due-btn-朝")).toHaveCount(0);
+  });
+
+  test("「いま のんだ！」は今の時刻で記録する", async ({ page }) => {
+    await openSeededMeds(page, "2026-08-14T13:30:00+09:00");
+    await page.getByTestId("drank-btn-朝").click();
+    await expect(page.getByTestId("timing-taken-朝")).toHaveText("13時にのんだ");
+    await expect.poll(async () => (await storedState(page))?.medChecks).toEqual({ [RD]: { 朝: 13 } });
+    await expect
+      .poll(async () => (await storedState(page))?.medCheckMinutes)
+      .toEqual({ [RD]: { 朝: 30 } });
+  });
+
+  test("上の時の欄を今と違う時にすると「いま」ではなく「12時に」と出て、その時で記録する", async ({
+    page,
+  }) => {
+    await openSeededMeds(page, "2026-08-14T13:30:00+09:00");
+    await page.getByTestId("sel-hour-prev").click();
+    await expect(page.getByTestId("drank-btn-朝")).toHaveText("12時にのんだ！");
+    await page.getByTestId("drank-btn-朝").click();
+    await expect(page.getByTestId("timing-taken-朝")).toHaveText("12時にのんだ");
+  });
+
+  test("おしらせの時刻の前は「のんだ！」1つのまま", async ({ page }) => {
+    await openSeededMeds(page, "2026-08-14T07:30:00+09:00");
+    await expect(page.getByTestId("drank-due-btn-朝")).toHaveCount(0);
+    await expect(page.getByTestId("drank-btn-朝")).toHaveText("のんだ！");
+  });
+
+  test("Web の画面（通知が無い）では2択にしない", async ({ page }) => {
+    await openSeededMeds(page, "2026-08-14T13:30:00+09:00", false);
+    await expect(page.getByTestId("drank-due-btn-朝")).toHaveCount(0);
+    await expect(page.getByTestId("drank-btn-朝")).toHaveText("のんだ！");
+  });
+});
+
 test.describe("チェックした分の保存（「◯時間後」の通知時刻に使う）", () => {
   test("15:23 に「のんだ！」を押すと分 23 が保存され、解除すると消える", async ({ page }) => {
     await openApp(page, new Date("2026-08-14T15:23:00+09:00"), "/?tab=meds");

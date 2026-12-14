@@ -1,6 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { HEALTH_SAMPLES, T0, enableAndroidUi, setFakeHealth } from "./helpers";
-import { ALL_CHECKED_SEED, REMINDER_SEED, SEED, openSeeded } from "./visual-helpers";
+import {
+  ALL_CHECKED_SEED,
+  DUE_CHOICE_SEED,
+  REMINDER_SEED,
+  SEED,
+  openSeeded,
+} from "./visual-helpers";
 
 // インラインstyle→CSSデザイントークン+CSS Modules 移行の視覚回帰スイート。
 // ベースラインは移行前のHEADで生成し、各移行バッチ後に差分ゼロを確認した。
@@ -115,6 +121,14 @@ test.describe("視覚回帰: meds", () => {
     await expect(page.getByTestId("timing-reminder-晩")).toBeVisible();
     await expect(page).toHaveScreenshot("meds-master-reminders.png", { fullPage: true });
   });
+
+  // Android 専用の画面: おしらせの時刻を過ぎたら「8:00 に（緑）」「いま」の2択。おしらせ前・なしは「のんだ！」1つ
+  test("meds-due-choice", async ({ page }) => {
+    await enableAndroidUi(page);
+    await openSeeded(page, "/?tab=meds", DUE_CHOICE_SEED);
+    await expect(page.getByTestId("drank-due-btn-昼")).toBeVisible();
+    await expect(page).toHaveScreenshot("meds-due-choice.png", { fullPage: true });
+  });
 });
 
 test.describe("視覚回帰: history", () => {
@@ -184,12 +198,17 @@ test.describe("視覚回帰: settings", () => {
   });
 
   // Android 専用の画面: 通知の状態パネル（Web ビルドなので「Web では 通知は でません」の案内つき。
-  // 下に「水分のおしらせ」のスイッチ）＋ヘルスコネクト（オフ）＋バックアップ
+  // 下に「水分のおしらせ」のスイッチ）＋ヘルスコネクト（オフ）＋バックアップ＋バージョン。
+  // バージョンの字は版を上げるたびに変わるので塗りつぶして比べる（中身は settings.spec.ts で確かめる）
   test("settings-android", async ({ page }) => {
     await enableAndroidUi(page);
     await openSeeded(page, "/?tab=settings");
     await expect(page.getByTestId("notif-panel")).toBeVisible();
-    await expect(page).toHaveScreenshot("settings-android.png", { fullPage: true });
+    await expect(page.getByTestId("app-version")).toBeVisible();
+    await expect(page).toHaveScreenshot("settings-android.png", {
+      fullPage: true,
+      mask: [page.getByTestId("app-version")],
+    });
   });
 
   // 復元の確認欄（シードの中身を exportedAt 固定のファイルにして選ぶ）

@@ -9,6 +9,7 @@ import {
   hourOf,
   minuteOf,
   parseRecordedAt,
+  isCurrentHour,
   targetMinute,
   toRecordedAt,
   WEEKDAY_LABELS,
@@ -128,6 +129,19 @@ describe("targetMinute", () => {
   });
   it("過去の記録日 → 0分", () => {
     expect(targetMinute("2026-08-13", 15, now)).toBe(0);
+  });
+});
+
+describe("isCurrentHour（記録すると「いま」になるか）", () => {
+  const now = new Date(2026, 7, 14, 15, 42); // 記録日 2026-08-14, 15:42
+  it("今の記録日かつ選択時刻=現在時 → true", () => {
+    expect(isCurrentHour(D, 15, now)).toBe(true);
+  });
+  it("選択時刻が現在時と違う → false", () => {
+    expect(isCurrentHour(D, 14, now)).toBe(false);
+  });
+  it("過去の記録日 → false", () => {
+    expect(isCurrentHour("2026-08-13", 15, now)).toBe(false);
   });
 });
 

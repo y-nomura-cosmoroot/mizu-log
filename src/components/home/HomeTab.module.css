@@ -2,7 +2,10 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - 240px);
+  /* Android アプリ（WebView 140 以上）は画面がシステムバーの下まで広がり、100vh にバーの高さが入る。
+     ヘッダーとボトムナビはそのぶん太くなるので、ここでも引く（引かないと小計がボトムナビの裏に隠れる。
+     Web とバーの外側に縮める古い WebView では --inset-* が 0 なので変わらない） */
+  min-height: calc(100vh - 240px - var(--inset-top) - var(--inset-bottom));
   overflow: hidden;
   background: var(--c-primary-50);
 }

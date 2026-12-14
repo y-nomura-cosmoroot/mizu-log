@@ -37,9 +37,50 @@
   color: var(--c-primary-700);
 }
 
+/* 上下2段の数字の説明（● 飲水 ● 尿量（ml）） */
+.legend {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 6px;
+  font-size: var(--fs-11-5);
+  font-weight: var(--fw-bold);
+  color: var(--c-muted-500);
+}
+
+.legendW,
+.legendU {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.legendW {
+  color: var(--c-primary-600);
+}
+
+.legendU {
+  color: var(--c-urine-600);
+}
+
+.legendW::before,
+.legendU::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* 欄の幅（1列 40px = 13px の数字5桁が入る）より狭い画面では、はみ出さずに横スクロールする */
+.scroller {
+  overflow-x: auto;
+}
+
 .dowGrid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(40px, 1fr));
   gap: 2px;
   text-align: center;
   font-size: var(--fs-11);
@@ -49,7 +90,7 @@
 
 .cellGrid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(40px, 1fr));
   gap: 2px;
   padding-top: 4px;
 }
@@ -108,10 +149,15 @@
   cursor: pointer;
 }
 
-/* 日付下の飲水/尿量合計。記録なしでも高さを保つため visibility で隠す */
+/* 日付下の飲水（上段）/尿量（下段）の合計。看護師さんがひと目で読めるよう大きめの太字。
+   記録なしでも高さを保つため visibility で隠す */
 .cellTotal {
-  font-size: var(--fs-10);
-  font-weight: var(--fw-bold);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--fs-13);
+  font-weight: var(--fw-black);
   line-height: 1;
   white-space: nowrap;
 }
@@ -124,10 +170,6 @@
   color: var(--c-primary-600);
 }
 
-.totalSlash {
-  color: var(--c-line-slash);
-}
-
 .totalU {
   color: var(--c-urine-600);
 }
@@ -135,10 +177,6 @@
 /* 選択中セルは青背景になるため、合計の数字は白系にして視認性を保つ */
 .cell[data-state="selected"] .totalW {
   color: #fff;
-}
-
-.cell[data-state="selected"] .totalSlash {
-  color: rgba(255, 255, 255, 0.55);
 }
 
 .cell[data-state="selected"] .totalU {

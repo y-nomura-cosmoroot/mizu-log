@@ -59,6 +59,27 @@
   color: var(--c-danger-600);
 }
 
+/* 警告（reminderProblems）。1つずつ「何が起きているか」と「直し方」を2行で出す */
+.problems {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.problemTitle {
+  display: block;
+}
+
+.problemFix {
+  display: block;
+  margin-top: 3px;
+  font-weight: var(--fw-medium);
+  color: var(--c-ink);
+}
+
 .buttons {
   display: flex;
   flex-wrap: wrap;

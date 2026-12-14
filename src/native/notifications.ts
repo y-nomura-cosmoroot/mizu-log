@@ -46,6 +46,8 @@ interface NotificationSettingsPlugin {
     isDefault?: boolean;
     title?: string | null;
   }>;
+  /** 渡した通知 ID のうち、Android にアラームの予約が無いもの（NotificationSettingsPlugin.java の missingAlarms） */
+  missingAlarms(options: { ids: number[] }): Promise<{ missing: number[] }>;
 }
 
 const NotificationSettings = registerPlugin<NotificationSettingsPlugin>("NotificationSettings");
@@ -130,11 +132,24 @@ export async function getSound(): Promise<NotifSound | null> {
   }
 }
 
-/** 「おくすりの通知」チャンネルが端末の設定でオフ（重要度 0）にされているか */
-export async function isChannelOff(): Promise<boolean> {
+/** 「おくすりの通知」「水分の通知」チャンネルが端末の設定でオフ（重要度 0）にされているか */
+export async function channelsOff(): Promise<{ med: boolean; water: boolean }> {
   const { channels } = await LocalNotifications.listChannels();
-  const ch = channels.find((c) => c.id === CHANNEL_ID);
-  return ch != null && ch.importance === 0;
+  const off = (id: string) => {
+    const ch = channels.find((c) => c.id === id);
+    return ch != null && ch.importance === 0;
+  };
+  return { med: off(CHANNEL_ID), water: off(WATER_CHANNEL_ID) };
+}
+
+/**
+ * 渡した通知 ID のうち、Android にアラームの予約が無いもの（docs/plans/10）。
+ * プラグインの getScheduled() は保存している記録を返すだけで、強制停止などで Android が予約を消しても残るため、こちらで確かめる
+ */
+export async function findMissingAlarms(ids: number[]): Promise<number[]> {
+  if (ids.length === 0) return [];
+  const { missing } = await NotificationSettings.missingAlarms({ ids });
+  return missing;
 }
 
 function asLike(list: LocalNotificationSchema[]): NotificationLike[] {

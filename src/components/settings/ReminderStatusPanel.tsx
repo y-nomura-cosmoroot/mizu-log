@@ -1,10 +1,12 @@
 "use client";
 
 import { WATER_QUIET_END_HOUR, WATER_QUIET_START_HOUR, WATER_REMINDER_MINUTES } from "@/lib/constants";
+import { RETRY_BUTTON_LABEL, reminderProblems, type ReminderFixAction } from "@/lib/reminderCheck";
 import { IS_ANDROID_BUILD } from "@/native/buildTarget";
 import {
   openNotificationSettings,
   requestNotificationPermission,
+  retryReminderCheck,
   sendTestNotification,
 } from "@/native/notifClient";
 import { useUiStore, type NotifSound, type NotifStatus } from "@/stores/useUiStore";
@@ -29,6 +31,8 @@ function soundLabel(sound: NotifSound | null): string {
 /**
  * 通知の状態パネル（Android 版の「せってい」タブの先頭に出す）。
  * 通知の許可・いま鳴る通知の音・テスト通知・通知の音の設定と、「水分のおしらせ」のスイッチをまとめて見せる。
+ * 警告（許可・チャンネル・時刻のずれ・予約できていない など）は reminderProblems の文言と直し方を、許可の行の下にまとめて出す
+ * （トーストと同じ文言。直し方のボタンはこの欄にある。docs/plans/10）。
  * アプリのバージョンは出さない（使う人には不要。確認は 設定 ＞ アプリ ＞ みずログ で）。
  * 予約している件数は出さない（使う人が意識しなくてよいもの。確認は adb shell dumpsys alarm で）。
  * Web（dev/E2E のフラグ表示）では状態が取れないので、注記を出してボタンを押せなくする
@@ -41,6 +45,9 @@ export default function ReminderStatusPanel() {
   const setWaterReminder = useUiStore((s) => s.setWaterReminder);
   const off = !IS_ANDROID_BUILD;
   const { permission } = notif;
+  const problems = reminderProblems({ ...notif, waterReminder });
+  // 直し方で案内しているボタンは、そのときだけ出す（「通知を許可する」は今までどおり未許可・未確認なら出す）
+  const needs = (action: ReminderFixAction) => problems.some((p) => p.action === action);
 
   const test = async () => {
     const ok = await sendTestNotification();
@@ -62,11 +69,15 @@ export default function ReminderStatusPanel() {
           {PERMISSION_LABEL[permission]}
         </b>
       </div>
-      {permission === "denied" && (
-        <p className={styles.warn}>設定 ＞ アプリ ＞ みずログ ＞ 通知 で オンに してください</p>
-      )}
-      {notif.channelOff && (
-        <p className={styles.warn}>「おくすりの通知」が オフに なっています。「通知の音を変える」から オンに できます</p>
+      {problems.length > 0 && (
+        <ul data-testid="notif-problems" className={styles.problems}>
+          {problems.map((p) => (
+            <li key={p.kind} data-testid="notif-problem" data-kind={p.kind} className={styles.warn}>
+              <span className={styles.problemTitle}>⚠️ {p.title}</span>
+              <span className={styles.problemFix}>{p.fix}</span>
+            </li>
+          ))}
+        </ul>
       )}
 
       <div className={styles.line}>
@@ -80,11 +91,17 @@ export default function ReminderStatusPanel() {
         </b>
       </div>
 
-      {notif.exactAlarm === "denied" && (
-        <p className={styles.note}>この端末では 通知の時刻が すこし ずれることが あります</p>
-      )}
-
       <div className={styles.buttons}>
+        {needs("retry") && (
+          <button
+            data-testid="notif-retry"
+            disabled={off}
+            onClick={() => void retryReminderCheck()}
+            className={styles.primaryBtn}
+          >
+            {RETRY_BUTTON_LABEL}
+          </button>
+        )}
         {(permission === "prompt" || permission === "unknown") && (
           <button
             data-testid="notif-request"
@@ -95,7 +112,7 @@ export default function ReminderStatusPanel() {
             通知を許可する
           </button>
         )}
-        {permission === "denied" && (
+        {needs("open-app-settings") && (
           <button
             data-testid="notif-open-settings"
             disabled={off}
@@ -140,11 +157,6 @@ export default function ReminderStatusPanel() {
         </p>
       </div>
 
-      {notif.lastError && (
-        <p data-testid="notif-error" className={styles.warn}>
-          通知の予約で エラーが おきました（{notif.lastError}）
-        </p>
-      )}
     </div>
   );
 }

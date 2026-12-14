@@ -76,7 +76,7 @@ keyframes をモジュールから参照すると名前が一致せず**アニ�
 
 ## 視覚回帰（見た目を変えたら必ず）
 
-- `npx playwright test --project=visual` — 27ショットをベースラインとピクセル比較（`maxDiffPixels: 0`）。`meds-master-reminders`・`settings-android`・`input-health`・`history-vital-health` は `enableAndroidUi`（e2e/helpers.ts）で Android 専用の画面を出して撮る（後の2つは `setFakeHealth` でヘルスコネクトの偽物も入れる）
+- `npx playwright test --project=visual` — 28ショットをベースラインとピクセル比較（`maxDiffPixels: 0`）。`meds-master-reminders`・`meds-due-choice`・`settings-android`・`input-health`・`history-vital-health` は `enableAndroidUi`（e2e/helpers.ts）で Android 専用の画面を出して撮る（後の2つは `setFakeHealth` でヘルスコネクトの偽物も入れる）
 - ボトムナビ（全ショットに写る）を変えると全ショットが差分になる。更新前に、差分が変えた場所だけかを確かめる
   （`test-results/` の `*-actual.png` と `*-expected.png` を Pillow の `ImageChops.difference(...).getbbox()` で比べると、差分の範囲が座標で出る）
 - **意図した見た目の変更**をしたら、ユーザの目視OK後に `npx playwright test --project=visual --update-snapshots` でベースラインを更新し、PNGの差分もコミットに含める

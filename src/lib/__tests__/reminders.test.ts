@@ -38,6 +38,7 @@ import {
   deliveredToClear,
   diffSchedule,
   dueAt,
+  dueCheckTime,
   planReminders,
   readExtra,
   reminderId,
@@ -707,6 +708,61 @@ describe("reminderSummary（おくすりのチェック画面の表示）", () =
   it("0時を越えたら「翌」を付ける", () => {
     const r = { kind: "after", base: "朝", hours: 12 } as const;
     expect(reminderSummary(r, D, T, { [D]: { 朝: 20 } }, { [D]: { 朝: 30 } }).time).toBe("翌 8:30");
+  });
+});
+
+describe("dueCheckTime（おくすりのチェック行の「8:00 に のんだ！」）", () => {
+  const T = [timing("朝"), timing("晩", { kind: "after", base: "朝", hours: 12 })];
+  const r11 = { kind: "time", hour: 11, minute: 0 } as const;
+
+  it("おしらせの時刻を過ぎていれば、その時刻（時・分）を返す", () => {
+    expect(dueCheckTime(r11, D, T, {}, {}, 13, at(2026, 8, 14, 13, 30))).toEqual({ hour: 11, minute: 0 });
+    expect(
+      dueCheckTime({ kind: "time", hour: 8, minute: 5 }, D, T, {}, {}, 13, at(2026, 8, 14, 13, 30))
+    ).toEqual({ hour: 8, minute: 5 });
+  });
+
+  it("おしらせの時刻ちょうどは過ぎた扱い（出す）", () => {
+    expect(dueCheckTime(r11, D, T, {}, {}, 12, at(2026, 8, 14, 11, 0))).toEqual({ hour: 11, minute: 0 });
+  });
+
+  it("おしらせの時刻がまだなら null", () => {
+    expect(dueCheckTime(r11, D, T, {}, {}, 10, at(2026, 8, 14, 10, 59))).toBeNull();
+  });
+
+  it("「のんだ！」で記録する時（selHour）と同じ時なら null（どちらでも同じ「◯時にのんだ」になる）", () => {
+    expect(dueCheckTime(r11, D, T, {}, {}, 11, at(2026, 8, 14, 11, 5))).toBeNull();
+    // 上の時の欄を11時にしていれば、今が13時でも同じ
+    expect(dueCheckTime(r11, D, T, {}, {}, 11, at(2026, 8, 14, 13, 30))).toBeNull();
+  });
+
+  it("0時のおしらせも扱う（hour 0 は正当な値）", () => {
+    const r0 = { kind: "time", hour: 0, minute: 30 } as const;
+    expect(dueCheckTime(r0, D, T, {}, {}, 2, at(2026, 8, 14, 2, 0))).toEqual({ hour: 0, minute: 30 });
+  });
+
+  it("前の日を見ているときは、おしらせの時刻はもう過ぎているので出す", () => {
+    expect(dueCheckTime(r11, "2026-08-13", T, {}, {}, 13, at(2026, 8, 14, 9, 0))).toEqual({
+      hour: 11,
+      minute: 0,
+    });
+  });
+
+  it("◯時間後: 基準が未チェックなら時刻が決まらないので null", () => {
+    const r = { kind: "after", base: "朝", hours: 12 } as const;
+    expect(dueCheckTime(r, D, T, {}, {}, 23, at(2026, 8, 14, 23, 0))).toBeNull();
+  });
+
+  it("◯時間後: 基準のチェック時刻（時・分）＋ N 時間を過ぎていれば、その時刻を返す", () => {
+    const r = { kind: "after", base: "朝", hours: 12 } as const;
+    const checks = { [D]: { 朝: 8 } };
+    const minutes = { [D]: { 朝: 15 } };
+    expect(dueCheckTime(r, D, T, checks, minutes, 21, at(2026, 8, 14, 21, 0))).toEqual({
+      hour: 20,
+      minute: 15,
+    });
+    // 20:15 の1分前はまだ（上の時の欄は別の時にして、時が同じだから null になるのと分ける）
+    expect(dueCheckTime(r, D, T, checks, minutes, 19, at(2026, 8, 14, 20, 14))).toBeNull();
   });
 });
 

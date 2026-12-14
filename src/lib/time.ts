@@ -59,9 +59,12 @@ export function formatTime(recordedAt: string): string {
  * （モックの targetWhen と同じ挙動）
  */
 export function targetMinute(viewDate: RecordDate, selHour: number, now: Date): number {
-  return viewDate === getRecordDate(now) && selHour === now.getHours()
-    ? now.getMinutes()
-    : 0;
+  return isCurrentHour(viewDate, selHour, now) ? now.getMinutes() : 0;
+}
+
+/** 「今の記録日を表示中かつ選択時刻=現在時」＝記録すると「いま」になるか */
+export function isCurrentHour(viewDate: RecordDate, selHour: number, now: Date): boolean {
+  return viewDate === getRecordDate(now) && selHour === now.getHours();
 }
 
 /**

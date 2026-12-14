@@ -23,7 +23,7 @@ const MIN_ELAPSED_FOR_PACE_MIN = 60;
 /** 帯の実績/目安がこの倍率以上で「褒める」範囲の下限 */
 const PRAISE_LOW_RATIO = 0.7;
 
-/** 帯の実績が目安を超えたら「注意（飲みすぎ）」 */
+/** 帯の実績が目安を超えたら「注意（飲みすぎ）」。ちょうど目安(1.0倍)は目安どおりなので褒める側（ユーザ確認済み 2026-12） */
 const CAUTION_RATIO = 1.0;
 
 const BAND_MINUTES = 8 * 60;
@@ -42,7 +42,7 @@ export const BAND_TARGET_ML: Record<BandNo, number> = { 1: 300, 2: 850, 3: 850 }
  * 判定は3段階: (0)最後の飲水から3時間以上空いていれば促す（最終飲水は暦日をまたいで探し、
  * 実際の経過分で判定する。記録日が暦日になったため、その日の記録だけを見ると 0:00 起点の
  * 経過分になってしまい、前日夜の飲水からの本当の経過時間とずれる）、
- * (1)日合計が1日の目標に達していないか（帯をまたいでも消えない飲みすぎ）、
+ * (1)日合計が1日の目標を超えていないか（帯をまたいでも消えない飲みすぎ。ちょうど目標の2000mlは正常の範囲なので注意にしない）、
  * (2)現在の帯の実績がその帯の目安を超えていないか（急なペース）。どちらかに該当すれば注意。
  */
 export function getIntakeAdviceState(
@@ -68,7 +68,7 @@ export function getIntakeAdviceState(
 
   if (sinceLastMin >= URGE_THRESHOLD_MIN) return "urge";
 
-  if (waterTotalMl >= GOAL_ML) return "caution";
+  if (waterTotalMl > GOAL_ML) return "caution";
 
   const minutesIntoBand = nowElapsedMin % BAND_MINUTES;
   if (minutesIntoBand < MIN_ELAPSED_FOR_PACE_MIN) return null;
@@ -78,7 +78,7 @@ export function getIntakeAdviceState(
   const bandWaterMl = sumForBand(intakes, "water", viewDate, currentBand);
   const ratio = bandWaterMl / bandTarget;
 
-  if (ratio >= CAUTION_RATIO) return "caution";
+  if (ratio > CAUTION_RATIO) return "caution";
   if (ratio >= PRAISE_LOW_RATIO) return "praise";
   return null;
 }

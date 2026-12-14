@@ -27,6 +27,11 @@ export const TOAST_FIX_MS = 5000;
  */
 export const TOAST_NOTIFICATION_MS = 4000;
 
+/**
+ * おしらせの予約の警告（docs/plans/10）のトースト表示時間(ms)。何が起きていて、どこで何を押せば直るかまで読むので長め
+ */
+export const TOAST_REMINDER_PROBLEM_MS = 7000;
+
 /** タイミングマスタの初期値（名前。曜日は全曜日で作る） */
 export const DEFAULT_TIMINGS = ["朝", "昼", "晩"];
 

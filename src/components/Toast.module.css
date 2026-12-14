@@ -53,6 +53,47 @@
   white-space: nowrap;
 }
 
+/* おしらせの予約の警告（docs/plans/10）。文が長いので折り返し、画面の幅いっぱいまで広げる。
+   ふつうのトーストと見分けるため赤にする */
+.toast.isWarn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: auto;
+  max-width: 400px;
+  margin: 0 12px;
+  border-radius: var(--r-18);
+  padding: 10px 12px 10px 14px;
+  background: var(--c-danger-600);
+  white-space: normal;
+}
+
+/* 430px を超える画面（PC）では中央に寄せる */
+@media (min-width: 430px) {
+  .toast.isWarn {
+    margin: 0 auto;
+  }
+}
+
+.warnFix {
+  font-size: var(--fs-12);
+  font-weight: var(--fw-medium);
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.warnBtn {
+  flex: none;
+  border: none;
+  background: #fff;
+  color: var(--c-danger-600);
+  font-size: var(--fs-11-5);
+  font-weight: var(--fw-black);
+  border-radius: var(--r-pill);
+  padding: 7px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
 /* keyframes は参照するモジュール内に置く（グローバルだと名前が一致しない） */
 @keyframes toastin {
   from {

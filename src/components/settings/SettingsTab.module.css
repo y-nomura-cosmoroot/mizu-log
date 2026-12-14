@@ -5,3 +5,11 @@
   gap: 12px;
   padding: 14px 16px 2px;
 }
+
+/* いちばん下のアプリのバージョン（Android 版だけ）。目立たせない */
+.version {
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: var(--fs-12);
+  color: var(--c-muted-500);
+}

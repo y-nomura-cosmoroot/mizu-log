@@ -253,6 +253,29 @@ export function dueAt(
   return dateAt(date, baseHour + reminder.hours, baseMinute);
 }
 
+/**
+ * おくすりのチェック行（Android 版）の「8:00 に のんだ！」ボタンで記録する時刻。通知の「8:00 に のんだ」と同じく、飲む時刻（due）で記録する。
+ * 出さないときは null:
+ * - 飲む時刻が決まらない（after の基準が未チェックなど）
+ * - 飲む時刻がまだ来ていない
+ * - 飲む時刻の「時」が、「のんだ！」で記録する時（selHour）と同じ（どちらを押しても同じ「◯時にのんだ」になるため）
+ */
+export function dueCheckTime(
+  reminder: TimingReminder,
+  date: RecordDate,
+  timings: Timing[],
+  medChecks: MedChecks,
+  medCheckMinutes: MedCheckMinutes,
+  selHour: number,
+  now: Date
+): { hour: number; minute: number } | null {
+  const due = dueAt(reminder, date, timings, medChecks, medCheckMinutes);
+  if (!due || due.getTime() > now.getTime()) return null;
+  const hour = due.getHours();
+  if (hour === selHour) return null;
+  return { hour, minute: due.getMinutes() };
+}
+
 /** おくすりの時間の通知（due）の本文（ボタンは「8:00 に のんだ」「いま のんだ」） */
 export const REMINDER_BODY = "のんだら ボタンを おしてください";
 

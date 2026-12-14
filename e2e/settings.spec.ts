@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { enableAndroidUi, openApp } from "./helpers";
 
@@ -38,6 +40,22 @@ test.describe("せっていタブ", () => {
     await expect(page.getByTestId("backup-import")).toHaveText("きろくをバックアップから復元");
     await expect(page.getByTestId("notif-panel")).toHaveCount(0);
     await expect(page.getByTestId("water-reminder-toggle")).toHaveCount(0);
+    // Web 版には版が無いので、バージョンも出さない
+    await expect(page.getByTestId("app-version")).toHaveCount(0);
+  });
+
+  test("Android の画面: いちばん下に android/app/build.gradle の versionName を「バージョン ◯」で出す", async ({ page }) => {
+    const gradle = readFileSync(path.join(process.cwd(), "android/app/build.gradle"), "utf8");
+    const versionName = /versionName\s+"([^"]+)"/.exec(gradle)?.[1];
+    expect(versionName).toBeTruthy();
+
+    await enableAndroidUi(page);
+    await openApp(page, undefined, "/?tab=settings");
+    await expect(page.getByTestId("app-version")).toHaveText(`バージョン ${versionName}`);
+    // バックアップの欄より下
+    const backupBox = await page.getByTestId("backup-panel").boundingBox();
+    const versionBox = await page.getByTestId("app-version").boundingBox();
+    expect(backupBox!.y).toBeLessThan(versionBox!.y);
   });
 
   test("Android の画面: 通知のパネルは せっていタブに出て、マスタ編集には出ない", async ({ page }) => {

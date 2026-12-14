@@ -36,6 +36,16 @@ export async function sendTestNotification(): Promise<boolean> {
   }
 }
 
+/** 通知の欄の「予約を やりなおす」（確認済みの印を外して予約と確かめをやり直す。結果はトースト） */
+export async function retryReminderCheck(): Promise<void> {
+  if (!IS_ANDROID_BUILD) return;
+  try {
+    await (await load()).retryReminderCheck();
+  } catch {
+    // 同上
+  }
+}
+
 /** channel: true = 「おくすりの通知」の設定（音など）/ false = アプリの通知設定（許可のオン・オフ） */
 export async function openNotificationSettings(channel: boolean): Promise<void> {
   if (!IS_ANDROID_BUILD) return;

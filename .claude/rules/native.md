@@ -67,6 +67,13 @@ ws.onmessage = (m) => {
 
 CSS の当て方を試すだけなら、ここから `element.style.xxx = ...` を当ててスクリーンショットを撮れば、APK を作り直さずに見た目を確かめられる。
 
+- プラグインの異常（返事をしない・エラー・決まった値）を試すときは、`window.Capacitor.nativePromise(pluginId, methodName, options)` を差し替える
+  （例: `LocalNotifications` の `getAll` に終わらない Promise を返す）。起動し直すと消える
+- エミュレーターの WebView は 133 なので、SystemBars の `insetsHandling: "css"` が効かない（140 以上で効く）。画面はバーの内側に収まり、`--safe-area-inset-*` は 0。
+  実機（140 以上）で画面がバーの下まで広がって起きるずれ（`100vh` にバーの高さが入るなど）は、エミュレーターでは再現しない。
+  CDP で `document.documentElement.style.setProperty("--safe-area-inset-top", "…px")`（`-bottom` も）を当てて確かめる
+- 狭い画面は `adb shell wm density 480`（幅 360px）・`540`（320px）で試し、`adb shell wm density reset` で戻す
+
 ## リリース版（署名・配布）
 
 配布の手順は [README の「Android 版」](../../README.md)、患者さん向けの手順書の下書きは [docs/guide/patient-guide.md](../../docs/guide/patient-guide.md)。
@@ -118,6 +125,10 @@ CSS の当て方を試すだけなら、ここから `element.style.xxx = ...` �
 - `schedule()` は、未許可だと勝手に許可ダイアログを出し、正確なアラームが拒否だと設定画面を開く。
   予約の前に必ず許可を確かめ、正確なアラームが使えなければ `isExactNotification: false` で予約する
 - `removeDeliveredNotificationsById` は、プラグインが保存している予約の記録も消す
+- **強制停止などで消えたアラームは、プラグインが起動のたびに入れ直す**（`LegacyNotificationMigrator.reconcileOwnStorage`。保存している予約のうちアラームが無いものを予約し直す）。
+  `getAll({ state: "SCHEDULED" })` は保存領域を読むだけで、アラームがあるかは見ない
+- アラームがあるかは、プラグインと同じ `PendingIntent.getBroadcast(ctx, 通知ID, Intent(ctx, TimedNotificationPublisher), FLAG_NO_CREATE | FLAG_MUTABLE)` が null かで分かる
+  （自前の `NotificationSettingsPlugin.missingAlarms`）
 - 通知のタップ（`localNotificationActionPerformed`）は、リスナーを付けるまでプラグインが持っていてくれる（アプリが終了していても、起動してから届く）
 - 通知のボタン（`registerActionTypes` の組 + 通知の `actionTypeId`）は `PendingIntent.getActivity` なので、**押すとアプリが開く**。
   記録は WebView の中にしか無いので、開かずに記録はできない。押した通知は通知欄から消える。
@@ -142,6 +153,11 @@ CSS の当て方を試すだけなら、ここから `element.style.xxx = ...` �
   飲む時刻は通知の extra（`dueHour`・`dueMinute`）にも入れ、「8:00 に のんだ」はそれで記録する
 - 予約の指紋（`fingerprint`）に `actionTypeId` を入れている。入れないと、ボタンの組が変わる前に予約した通知が予約し直されず、古いボタン（または無し）で出る
 - 通知の「のんだ」はアプリのボタン（切り替え）と違い、すでに のんだ なら何もしない（`hasCheck` で確かめてから `toggleMedCheck`）。押し直しで外れないように
+- おくすり画面のチェック行も、おしらせの時刻を過ぎて未チェックなら「8:00 に のんだ！」（緑、`data-on-time`）と「いま のんだ！」の2択（`dueCheckTime`）。
+  「のんだ！」で記録する時と同じ時なら出さない。2択は未チェックのときだけ出るので、切り替えで外れることはない
+- 予約のたびに、1分より先の通知が Android に入ったかを確かめ（`missingAlarms`）、無ければ予約し直してもう一度確かめる（[docs/plans/10](../../docs/plans/10-reminder-check.md)）。
+  確かめた通知には `${id}|${指紋}` の印を付け、アプリが動いている間は確かめ直さない。「予約を やりなおす」で印を全部外す。
+  予約の処理は20秒で打ち切る（プラグインが返事をしないと、それ以降の予約が全部止まるため）。警告の文言と直し方は `reminderProblems`（`src/lib/reminderCheck.ts`）
 - 通知のボタンから開いたときのトーストは、画面が見えてから（`visibilitychange` → `requestAnimationFrame` 2回）4秒出す（`reminderSync.ts` の `toastWhenVisible`）。
   ボタンを押してから WebView が見えるまで1〜2秒かかり、すぐ出すと見えないうちに消える
 

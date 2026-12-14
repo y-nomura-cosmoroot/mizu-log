@@ -11,6 +11,9 @@ export const IS_ANDROID_BUILD = process.env.NEXT_PUBLIC_BUILD_TARGET === "androi
 /** カメラで薬名を読む機能（サーバーの OCR API を使う）は Web 版だけ */
 export const SHOW_CAMERA_OCR = !IS_ANDROID_BUILD;
 
+/** アプリのバージョン（android/app/build.gradle の versionName を next.config.ts が埋め込む）。せっていタブのいちばん下に出す */
+export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "";
+
 /**
  * Web ビルドで Android 専用の画面を出すための localStorage キー（"1" で表示）。
  * dev サーバーでの目視確認と E2E 用。本番の Web ビルドでは効かない

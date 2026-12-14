@@ -103,6 +103,24 @@ export const REMINDER_SEED = {
 };
 
 /**
+ * おしらせの時刻を過ぎたときの2択（meds-due-choice 用）。T0=15:00 で
+ * 朝(8:00)・昼(12:00)は未チェックで時刻を過ぎている → 2択、晩(なし)・ねる前(21:30)は「のんだ！」1つ
+ */
+export const DUE_CHOICE_SEED = {
+  state: {
+    ...SEED_STATE,
+    medChecks: {},
+    timings: [
+      { name: "朝", weekdays: ALL_WEEKDAYS, reminder: { kind: "time", hour: 8, minute: 0 } },
+      { name: "昼", weekdays: ALL_WEEKDAYS, reminder: { kind: "time", hour: 12, minute: 0 } },
+      { name: "晩", weekdays: ALL_WEEKDAYS },
+      { name: "ねる前", weekdays: [1, 3, 5], reminder: { kind: "time", hour: 21, minute: 30 } },
+    ],
+  },
+  version: 3,
+};
+
+/**
  * シードを localStorage に注入してからアプリを開く。
  * seed=null でシードなし（空の状態）で開く。
  */

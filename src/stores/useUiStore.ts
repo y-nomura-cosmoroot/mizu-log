@@ -22,7 +22,14 @@ export type SheetState =
  */
 export type ToastFix = { kind: RecordKind; id: string; hour: number; minute: number };
 
-export type ToastState = { msg: string; fix?: ToastFix } | null;
+/**
+ * おしらせの予約の警告（docs/plans/10）。msg に「何が起きているか」、2行目に「直し方」を出し、
+ * 「せっていを ひらく」を付ける（直すボタンは せっていタブの通知の欄にある）。
+ * 直し方は せっていタブを開いているときが fix、ほかのタブのときが fixFromOtherTabs（「せっていタブで」が付く）
+ */
+export type ToastWarn = { fix: string; fixFromOtherTabs: string };
+
+export type ToastState = { msg: string; fix?: ToastFix; warn?: ToastWarn } | null;
 
 /** おくすりマスタの下書き行(まだstoreには追加していない、確定前の1件分) */
 export type MedicineDraft = Pick<Medicine, "name" | "doseAmount" | "doseUnit">;
@@ -51,10 +58,16 @@ export type NotifStatus = {
   exactAlarm: "granted" | "denied" | "unknown";
   /** 「おくすりの通知」チャンネルが端末の設定でオフにされている */
   channelOff: boolean;
+  /** 「水分の通知」チャンネルが端末の設定でオフにされている */
+  waterChannelOff: boolean;
   /** 「おくすりの通知」でいま鳴る音。未確認は null */
   sound: NotifSound | null;
   /** 最後の同期で起きたエラー（なければ null） */
   lastError: string | null;
+  /** 予約し直しても Android に予約が入らなかった通知の数（docs/plans/10 の確かめ） */
+  missingAlarms: number;
+  /** 最後の同期が時間内に終わらなかった */
+  timedOut: boolean;
 };
 
 /**
@@ -107,8 +120,11 @@ const initialNotif: NotifStatus = {
   permission: "unknown",
   exactAlarm: "unknown",
   channelOff: false,
+  waterChannelOff: false,
   sound: null,
   lastError: null,
+  missingAlarms: 0,
+  timedOut: false,
 };
 
 const TABS: Tab[] = ["home", "input", "meds", "history", "settings"];
@@ -203,6 +219,10 @@ interface UiStore {
   setCalYM: (ym: number | null) => void;
   /** fix を渡すと「◯時になおす」つきになり、押す時間を見込んで表示も長くなる。ms で表示時間を指定できる */
   showToast: (msg: string, fix?: ToastFix, ms?: number) => void;
+  /** おしらせの予約の警告のトースト（title = 何が起きているか、warn = 直し方） */
+  showWarnToast: (title: string, warn: ToastWarn, ms: number) => void;
+  /** トーストをすぐ消す（警告のトーストの「せっていを ひらく」を押したとき） */
+  hideToast: () => void;
   openSheet: (sheet: Exclude<SheetState, null>) => void;
   patchSheet: (patch: Partial<Exclude<SheetState, null>>) => void;
   closeSheet: () => void;
@@ -341,6 +361,15 @@ export const useUiStore = create<UiStore>()((set, get) => ({
     clearTimeout(toastTimer);
     set({ toast: { msg, fix } });
     toastTimer = setTimeout(() => set({ toast: null }), ms ?? (fix ? TOAST_FIX_MS : TOAST_MS));
+  },
+  showWarnToast: (title, warn, ms) => {
+    clearTimeout(toastTimer);
+    set({ toast: { msg: title, warn } });
+    toastTimer = setTimeout(() => set({ toast: null }), ms);
+  },
+  hideToast: () => {
+    clearTimeout(toastTimer);
+    set({ toast: null });
   },
   openSheet: (sheet) => set({ sheet }),
   patchSheet: (patch) =>
