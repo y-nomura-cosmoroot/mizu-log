@@ -46,14 +46,18 @@ export default function TimingCheckRow({
   const viewDate = useUiStore((s) => s.viewDate);
   const selHour = useUiStore((s) => s.selHour);
   const movedTiming = useUiStore((s) => s.movedTiming);
+  const startPetMed = useUiStore((s) => s.startPetMed);
 
   const name = timing.name;
   // チェック時に選んでいた時（0〜23）。0時も正当な値なので != null で判定する
   const takenHour = (medChecks[viewDate] ?? {})[name];
   const checked = takenHour != null;
-  // 分は表示しないが「◯をのんでから N 時間後」の通知時刻に使うので保存する（記録と同じ決め方）
-  const toggle = () =>
+  // 分は表示しないが「◯をのんでから N 時間後」の通知時刻に使うので保存する（記録と同じ決め方）。
+  // のんだ にしたとき（解除ではないとき）は、下から猫のカードが出て カリカリを食べる
+  const toggle = () => {
     toggleMedCheck(viewDate, name, selHour, targetMinute(viewDate, selHour, new Date()));
+    if (!checked) startPetMed();
+  };
   const canToggle = !inactive || checked;
   // 毎日飲むタイミングはチップを出さない（全部ONで情報が無く、行が長くなるだけのため）
   const everyday = timing.weekdays.length >= ALL_WEEKDAYS.length;
@@ -70,7 +74,11 @@ export default function TimingCheckRow({
     androidUi && timing.reminder && !inactive && !checked
       ? dueCheckTime(timing.reminder, viewDate, timings, medChecks, medCheckMinutes, selHour, now)
       : null;
-  const toggleDue = () => dueTime && toggleMedCheck(viewDate, name, dueTime.hour, dueTime.minute);
+  const toggleDue = () => {
+    if (!dueTime) return;
+    toggleMedCheck(viewDate, name, dueTime.hour, dueTime.minute);
+    startPetMed();
+  };
   // 2択のときの「のんだ！」の上に添える言葉。上の時の欄を今と違う時にしていたら「いま」ではないので、その時を出す
   const drankWhen = isCurrentHour(viewDate, selHour, now) ? "いま" : `${selHour}時に`;
 

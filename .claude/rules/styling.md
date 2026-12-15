@@ -74,6 +74,12 @@ keyframes をモジュールから参照すると名前が一致せず**アニ�
 **アニメーションの実動作は [e2e/animations.spec.ts](../../e2e/animations.spec.ts) が
 `getAnimations()` / `animationstart` で検証する**。アニメーションを追加したらここにもテストを足す。
 
+- keyframes の名前には **`k-` を付けて**クラス名と分ける（`.hop` クラスと `@keyframes k-hop`。[IconCat.module.css](../../src/components/pet/IconCat.module.css)）。
+  ハッシュ後の名前は `IconCat-module__xxxx__k-hop` になるので、テストでは部分一致（`stringContaining("hop")`）で確かめる
+- **アニメで作る姿勢（顔を上げる・頭を垂らす など）は、静止時の transform / opacity もそのクラスに書く**（keyframes の 0% と同じ値）。
+  視覚回帰の `animations: "disabled"` では、無限アニメは最初の状態に戻り、有限アニメは最後の状態になる。
+  静止時の値が無いと、アニメを止めたショットで姿勢が消えて別の絵になる
+
 ## 視覚回帰（見た目を変えたら必ず）
 
 - `npx playwright test --project=visual` — 28ショットをベースラインとピクセル比較（`maxDiffPixels: 0`）。`meds-master-reminders`・`meds-due-choice`・`settings-android`・`input-health`・`history-vital-health` は `enableAndroidUi`（e2e/helpers.ts）で Android 専用の画面を出して撮る（後の2つは `setFakeHealth` でヘルスコネクトの偽物も入れる）

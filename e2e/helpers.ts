@@ -25,6 +25,29 @@ export async function openApp(page: Page, time: Date = T0, path = "/") {
   await expect(page.getByTestId("nav-home")).toBeVisible();
 }
 
+/**
+ * 時計を止める（openApp の後に呼ぶ）。ホームの吹き出しは2つあると5秒ごとに入れ替わるので（PetRow）、
+ * 吹き出しの中身を確かめるテストは止めてから見る。進めるときは page.clock.runFor
+ */
+export async function pauseClock(page: Page) {
+  // pauseAt は今より前の時刻を渡すと失敗するので、ページの今の時刻の少し先で止める
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(now + 1_000);
+}
+
+/**
+ * 時計を止めてから ホームを開き直す（ホームで openApp / openSeeded した後に呼ぶ）。
+ * 吹き出しの入れ替えはホームを開いたときから数えるので（PetRow）、止めてから開き直せば かならず最初の「飲み忘れ」から始まる。
+ * pauseClock だけだと、開くのに5秒以上かかったとき（並列で重いとき）止める前に入れ替わっていることがある
+ */
+export async function pauseOnHome(page: Page) {
+  await pauseClock(page);
+  // ほかのタブを通ってホームに戻ると、猫の段が新しく出る（タブを変えると一番上から表示）
+  await page.getByTestId("nav-meds").click();
+  await page.getByTestId("nav-home").click();
+  await expect(page.getByTestId("pet-row")).toBeVisible();
+}
+
 /** ヘルスコネクトの偽物の1サンプル（src/lib/health.ts の HealthSampleInput と同じ形） */
 export type FakeHealthSample = {
   kind: "temp" | "bp" | "pulse" | "weight";

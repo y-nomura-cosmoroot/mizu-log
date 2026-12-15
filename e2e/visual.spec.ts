@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { HEALTH_SAMPLES, T0, enableAndroidUi, setFakeHealth } from "./helpers";
+import { HEALTH_SAMPLES, T0, enableAndroidUi, pauseOnHome, setFakeHealth } from "./helpers";
 import {
   ALL_CHECKED_SEED,
   DUE_CHOICE_SEED,
@@ -17,19 +17,33 @@ import {
 // 実行: npx playwright test --project=visual
 // ベースライン更新: npx playwright test --project=visual --update-snapshots
 
+// ホームの猫の吹き出し（飲み忘れ・水分を）は2つあると5秒ごとに入れ替わる（PetRow）。
+// 撮っている途中で変わらないよう、時計を止めてからホームを開き直す（かならず最初の「飲み忘れ」）
 test.describe("視覚回帰: home", () => {
   test("home-seeded", async ({ page }) => {
     await openSeeded(page);
+    await pauseOnHome(page);
     await expect(page).toHaveScreenshot("home-seeded.png", { fullPage: true });
   });
 
   test("home-empty", async ({ page }) => {
     await openSeeded(page, "/", null);
+    await pauseOnHome(page);
     await expect(page).toHaveScreenshot("home-empty.png", { fullPage: true });
+  });
+
+  // Android 専用: おしらせの時刻（朝8:00・昼12:00）から30分すぎても のんでいない → 猫が ぐったり
+  test("home-limp", async ({ page }) => {
+    await enableAndroidUi(page);
+    await openSeeded(page, "/", DUE_CHOICE_SEED);
+    await pauseOnHome(page);
+    await expect(page.getByTestId("icon-cat")).toHaveAttribute("data-mood", "limp");
+    await expect(page).toHaveScreenshot("home-limp.png", { fullPage: true });
   });
 
   test("home-hour-dropdown", async ({ page }) => {
     await openSeeded(page);
+    await pauseOnHome(page);
     await page.getByTestId("sel-hour-toggle").click();
     await expect(page.getByTestId("hour-dropdown")).toBeVisible();
     await expect(page).toHaveScreenshot("home-hour-dropdown.png", { fullPage: true });
@@ -37,6 +51,7 @@ test.describe("視覚回帰: home", () => {
 
   test("home-calendar", async ({ page }) => {
     await openSeeded(page);
+    await pauseOnHome(page);
     await page.getByTestId("date-label").click();
     await expect(page.getByTestId("calendar-popup")).toBeVisible();
     await expect(page).toHaveScreenshot("home-calendar.png", { fullPage: true });

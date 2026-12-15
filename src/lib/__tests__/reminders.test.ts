@@ -39,6 +39,7 @@ import {
   diffSchedule,
   dueAt,
   dueCheckTime,
+  overdueTimings,
   planReminders,
   readExtra,
   reminderId,
@@ -763,6 +764,48 @@ describe("dueCheckTime（おくすりのチェック行の「8:00 に のんだ�
     });
     // 20:15 の1分前はまだ（上の時の欄は別の時にして、時が同じだから null になるのと分ける）
     expect(dueCheckTime(r, D, T, checks, minutes, 19, at(2026, 8, 14, 20, 14))).toBeNull();
+  });
+});
+
+describe("overdueTimings（ホームの猫が ぐったりする: おしらせの時刻から30分たっても まだ）", () => {
+  const T = [
+    timing("朝", { kind: "time", hour: 8, minute: 0 }),
+    timing("昼", { kind: "time", hour: 12, minute: 0 }),
+    timing("晩", { kind: "after", base: "朝", hours: 10 }),
+    timing("ねる前"),
+  ];
+
+  it("時刻から30分たつまでは数えない。ちょうど30分から数える", () => {
+    expect(overdueTimings(T, {}, {}, D, at(2026, 8, 14, 8, 29))).toEqual([]);
+    expect(overdueTimings(T, {}, {}, D, at(2026, 8, 14, 8, 30))).toEqual(["朝"]);
+  });
+
+  it("まだ時刻の来ていないおくすりは数えない（昼は 12:30 から）", () => {
+    expect(overdueTimings(T, {}, {}, D, at(2026, 8, 14, 12, 29))).toEqual(["朝"]);
+    expect(overdueTimings(T, {}, {}, D, at(2026, 8, 14, 12, 30))).toEqual(["朝", "昼"]);
+  });
+
+  it("のんだ になっていれば数えない（hour 0 も のんだ）", () => {
+    const checks = { [D]: { 朝: 0 } };
+    // 朝は数えない。晩（朝の 0:00 から10時間後 = 10:00）は 10:30 を過ぎたので数える
+    expect(overdueTimings(T, checks, {}, D, at(2026, 8, 14, 13, 0))).toEqual(["昼", "晩"]);
+  });
+
+  it("おしらせを設定していないおくすりは数えない（ねる前）", () => {
+    expect(overdueTimings(T, {}, {}, D, at(2026, 8, 14, 23, 59))).not.toContain("ねる前");
+  });
+
+  it("◯時間後: 基準が未チェックなら時刻が決まらないので数えない。基準のチェック時刻＋N時間＋30分から数える", () => {
+    expect(overdueTimings(T, {}, {}, D, at(2026, 8, 14, 23, 0))).not.toContain("晩");
+    const checks = { [D]: { 朝: 8 } };
+    const minutes = { [D]: { 朝: 15 } };
+    expect(overdueTimings(T, checks, minutes, D, at(2026, 8, 14, 18, 44))).toEqual(["昼"]);
+    expect(overdueTimings(T, checks, minutes, D, at(2026, 8, 14, 18, 45))).toEqual(["昼", "晩"]);
+  });
+
+  it("その日の曜日に飲まないおくすりは数えない（2026-08-14 は金曜）", () => {
+    const monOnly = [timing("朝", { kind: "time", hour: 8, minute: 0 }, [1])];
+    expect(overdueTimings(monOnly, {}, {}, D, at(2026, 8, 14, 12, 0))).toEqual([]);
   });
 });
 

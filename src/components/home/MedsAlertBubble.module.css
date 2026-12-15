@@ -1,0 +1,55 @@
+/* 色は前の帯と同じ（赤系）。形は IntakeAdviceBubble と同じ、しっぽが左（猫の方）の吹き出し */
+.bubble {
+  position: relative;
+  min-width: 0;
+  width: fit-content;
+  max-width: 100%;
+  background: var(--c-danger-100);
+  border: 2px solid var(--c-danger-300);
+  border-radius: 18px;
+  padding: 8px 30px 9px 14px;
+  cursor: pointer;
+  box-shadow: var(--sh-alert);
+}
+
+.bubble::before,
+.bubble::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.bubble::before {
+  left: -11px;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  border-right: 10px solid var(--c-danger-300);
+}
+.bubble::after {
+  left: -7px;
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+  border-right: 8px solid var(--c-danger-100);
+}
+
+.title {
+  font-size: var(--fs-15);
+  font-weight: var(--fw-black);
+  color: var(--c-danger-600);
+}
+
+.sub {
+  font-size: var(--fs-12);
+  color: var(--c-muted-600);
+  overflow-wrap: break-word;
+}
+
+.chev {
+  position: absolute;
+  right: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: var(--fs-14);
+  color: var(--c-danger-600);
+  font-weight: var(--fw-black);
+}

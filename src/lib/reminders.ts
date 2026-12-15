@@ -276,6 +276,31 @@ export function dueCheckTime(
   return { hour, minute: due.getMinutes() };
 }
 
+/**
+ * その記録日に「飲む時刻から REMINDER_OVERDUE_MINUTES 分たっても のんだ がない」タイミング名（マスタ順）。
+ * 再通知（overdue）と同じ基準。ホームの猫が ぐったりするかに使う。数えないもの:
+ * - おしらせを設定していない（飲む時刻が分からない）
+ * - その日の曜日に飲まない・チェック済み
+ * - 飲む時刻が決まらない（after の基準が未チェックなど）・まだ時刻から30分たっていない
+ */
+export function overdueTimings(
+  timings: Timing[],
+  medChecks: MedChecks,
+  medCheckMinutes: MedCheckMinutes,
+  date: RecordDate,
+  now: Date
+): string[] {
+  const day = medChecks[date] ?? {};
+  const nowMs = now.getTime();
+  return timings
+    .filter((t) => {
+      if (!t.reminder || !isTimingActiveOn(t, date) || hasCheck(day, t.name)) return false;
+      const due = dueAt(t.reminder, date, timings, medChecks, medCheckMinutes);
+      return due != null && nowMs >= due.getTime() + REMINDER_OVERDUE_MINUTES * 60_000;
+    })
+    .map((t) => t.name);
+}
+
 /** おくすりの時間の通知（due）の本文（ボタンは「8:00 に のんだ」「いま のんだ」） */
 export const REMINDER_BODY = "のんだら ボタンを おしてください";
 

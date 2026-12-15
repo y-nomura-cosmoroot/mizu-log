@@ -1,0 +1,591 @@
+/*
+ * アイコンの猫の動き（試作 design/icon-cat-prototype.html と同じ）。
+ * - 軸は SVG の座標で指定する（transform-box: view-box）。首の付け根 35.5,31 / しっぽの付け根 17.2,33.8
+ * - 各ポーズのクラスには「アニメを止めたときの形」も書く（keyframes の最初と同じ）。
+ *   視覚回帰は animations:"disabled" で撮るので、ずっと続く動きは止まって最初の形に戻る
+ * - keyframes は必ずこのファイルに置く（CSS Modules が名前を変えるため。styling.md）
+ */
+
+.cat {
+  display: block;
+  overflow: visible;
+}
+
+.head {
+  transform-box: view-box;
+  transform-origin: 35.5px 31px;
+}
+
+.tail {
+  transform-box: view-box;
+  transform-origin: 17.2px 33.8px;
+}
+
+.body {
+  transform-box: view-box;
+  transform-origin: 28px 33px;
+}
+
+/* ===== ふだん: ぺろぺろ×4 → 顔を上げて見回す → ぺろぺろ×2（6秒） ===== */
+.hgIdle {
+  animation: k-hg-idle 6s ease-in-out infinite;
+}
+
+@keyframes k-hg-idle {
+  0%,
+  10%,
+  20%,
+  30%,
+  40%,
+  80%,
+  88%,
+  96%,
+  100% {
+    transform: rotate(0);
+  }
+  5%,
+  15%,
+  25%,
+  35%,
+  84%,
+  92% {
+    transform: rotate(10deg);
+  }
+  48%,
+  72% {
+    transform: rotate(-22deg);
+  }
+  56% {
+    transform: rotate(-27deg);
+  }
+  64% {
+    transform: rotate(-17deg);
+  }
+}
+
+/* 口から しずく＋波紋は、顔を下ろしている間だけ。顔を上げたら ふちの切り欠きを埋める */
+.drIdle {
+  animation: k-dr-idle 6s linear infinite;
+}
+
+@keyframes k-dr-idle {
+  0%,
+  40% {
+    opacity: 1;
+  }
+  44%,
+  76% {
+    opacity: 0;
+  }
+  80%,
+  100% {
+    opacity: 1;
+  }
+}
+
+.rimIdle {
+  opacity: 0;
+  animation: k-rim-idle 6s linear infinite;
+}
+
+@keyframes k-rim-idle {
+  0%,
+  40% {
+    opacity: 0;
+  }
+  44%,
+  76% {
+    opacity: 1;
+  }
+  80%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: k-ripple 1.2s ease-out infinite;
+}
+
+@keyframes k-ripple {
+  0% {
+    transform: scale(0.3);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+/* ===== 顔を上げて話している（吹き出しが出ている） ===== */
+.hgUp {
+  transform: rotate(-20deg);
+  animation: k-hg-up 2.8s ease-in-out infinite;
+}
+
+.hgUp.isFast {
+  animation-duration: 1.4s;
+}
+
+@keyframes k-hg-up {
+  0%,
+  100% {
+    transform: rotate(-20deg);
+  }
+  50% {
+    transform: rotate(-12deg);
+  }
+}
+
+/* ===== ぐったり（頭の傾きは IconCat.tsx の transform 属性。ここは ゆっくり揺れるだけ） ===== */
+.hgLimp {
+  animation: k-hg-limp 4.5s ease-in-out infinite;
+}
+
+@keyframes k-hg-limp {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+
+.sweat {
+  animation: k-sweat 2s ease-in-out infinite;
+}
+
+@keyframes k-sweat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(1px);
+  }
+}
+
+/* ===== しっぽ・からだ ===== */
+.tlSway {
+  animation: k-sway 2.4s ease-in-out infinite;
+}
+
+.tlWag {
+  animation: k-sway 0.55s ease-in-out infinite;
+}
+
+@keyframes k-sway {
+  0%,
+  100% {
+    transform: rotate(-11deg);
+  }
+  50% {
+    transform: rotate(11deg);
+  }
+}
+
+.bdBreath {
+  animation: k-breath 3s ease-in-out infinite;
+}
+
+.bdBreath.isSlow {
+  animation-duration: 5s;
+}
+
+@keyframes k-breath {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.02, 0.955);
+  }
+}
+
+/* ===== 吹き出しに合わせたしるし ===== */
+.twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: k-twinkle 1.2s ease-in-out infinite;
+}
+
+.twinkle.isLate {
+  animation-delay: 0.6s;
+}
+
+@keyframes k-twinkle {
+  0%,
+  100% {
+    transform: scale(0.5);
+    opacity: 0.4;
+  }
+  50% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+}
+
+/* 「…」は順に点く（止めたときは3つとも見える） */
+.dot {
+  animation: k-dot 1.6s ease-in-out infinite both;
+}
+
+.dot2 {
+  animation-delay: 0.25s;
+}
+
+.dot3 {
+  animation-delay: 0.5s;
+}
+
+@keyframes k-dot {
+  0%,
+  15% {
+    opacity: 0;
+  }
+  35%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.float {
+  animation: k-float 2.4s ease-in-out infinite;
+}
+
+@keyframes k-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.2px);
+  }
+}
+
+/* ===== ＋ボタンで飲水を記録: ごくごく×4（しぶき）→ 顔を上げる（2.2秒） ===== */
+.hgGulp[data-end="drink"] {
+  --end: 0deg;
+}
+
+.hgGulp[data-end="up"] {
+  --end: -20deg;
+}
+
+.hgGulp[data-end="limp"] {
+  --end: 8deg;
+}
+
+.hgGulp {
+  transform: rotate(var(--end, 0deg));
+  animation: k-hg-gulp 2.2s ease-in-out both;
+}
+
+@keyframes k-hg-gulp {
+  0% {
+    transform: rotate(0);
+  }
+  8%,
+  22%,
+  36%,
+  50% {
+    transform: rotate(10deg);
+  }
+  15%,
+  29%,
+  43% {
+    transform: rotate(3deg);
+  }
+  58% {
+    transform: rotate(0);
+  }
+  70% {
+    transform: rotate(-27deg);
+  }
+  80% {
+    transform: rotate(-18deg);
+  }
+  90% {
+    transform: rotate(-23deg);
+  }
+  100% {
+    transform: rotate(var(--end, 0deg));
+  }
+}
+
+.drGulp {
+  opacity: 0;
+  animation: k-dr-gulp 2.2s linear both;
+}
+
+@keyframes k-dr-gulp {
+  0%,
+  56% {
+    opacity: 1;
+  }
+  60%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.rimGulp {
+  animation: k-rim-gulp 2.2s linear both;
+}
+
+@keyframes k-rim-gulp {
+  0%,
+  56% {
+    opacity: 0;
+  }
+  60%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* しぶき: ごくごくのたびに3方向へ（4回） */
+.spl {
+  opacity: 0;
+  animation: 0.31s ease-out 0.12s 4 both;
+}
+
+.spl1 {
+  animation-name: k-spl1;
+}
+
+.spl2 {
+  animation-name: k-spl2;
+}
+
+.spl3 {
+  animation-name: k-spl3;
+}
+
+@keyframes k-spl1 {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-3.6px, -3.4px);
+    opacity: 0;
+  }
+}
+
+@keyframes k-spl2 {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(0.4px, -4.6px);
+    opacity: 0;
+  }
+}
+
+@keyframes k-spl3 {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(3.8px, -3px);
+    opacity: 0;
+  }
+}
+
+/* 一度だけ ぱっと光るキラキラ（遅れは種類ごと） */
+.pop {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: k-pop 0.9s ease-out both;
+}
+
+.popA {
+  animation-delay: 1.45s;
+}
+
+.popB {
+  animation-delay: 1.6s;
+}
+
+.pop1 {
+  animation-delay: 2.12s;
+}
+
+.pop2 {
+  animation-delay: 2.2s;
+}
+
+.pop3 {
+  animation-delay: 2.3s;
+}
+
+.pop4 {
+  animation-delay: 2.4s;
+}
+
+@keyframes k-pop {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  40% {
+    transform: scale(1.3);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+}
+
+/* ===== 「のんだ！」: カリカリが落ちる → もぐもぐ（1粒ずつ減る）→ 顔を上げて ぴょん（2.8秒） ===== */
+.hgMed {
+  transform: rotate(-21deg);
+  animation: k-hg-med 2.8s ease-in-out both;
+}
+
+@keyframes k-hg-med {
+  0% {
+    transform: rotate(-20deg);
+  }
+  12% {
+    transform: rotate(-14deg);
+  }
+  22% {
+    transform: rotate(-22deg);
+  }
+  30% {
+    transform: rotate(-16deg);
+  }
+  36%,
+  44%,
+  52%,
+  60%,
+  68% {
+    transform: rotate(10deg);
+  }
+  40%,
+  48%,
+  56%,
+  64% {
+    transform: rotate(5deg);
+  }
+  76% {
+    transform: rotate(-25deg);
+  }
+  84% {
+    transform: rotate(-17deg);
+  }
+  91%,
+  100% {
+    transform: rotate(-21deg);
+  }
+}
+
+.hop {
+  animation: k-hop 2.8s ease-in-out both;
+}
+
+@keyframes k-hop {
+  0%,
+  76% {
+    transform: translate(0, 0);
+  }
+  81% {
+    transform: translate(0, -4px);
+  }
+  86% {
+    transform: translate(0, 0);
+  }
+  90% {
+    transform: translate(0, -2.2px);
+  }
+  94%,
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+/* カリカリ: 右上から落ちて はねる（落ちる順に遅れる） */
+.kb {
+  animation: k-kb-fall 0.38s ease-in both;
+}
+
+.kb1 {
+  animation-delay: 0.12s;
+}
+
+.kb2 {
+  animation-delay: 0.3s;
+}
+
+.kb3 {
+  animation-delay: 0.48s;
+}
+
+@keyframes k-kb-fall {
+  0% {
+    transform: translate(5.6px, -22px);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  78% {
+    transform: translate(0, 0);
+  }
+  89% {
+    transform: translate(0, -0.9px);
+  }
+  100% {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+}
+
+/* 食べられて消える（上の粒から） */
+.kbe {
+  opacity: 0;
+  animation: k-kb-eat 0.12s linear both;
+}
+
+.kbe1 {
+  animation-delay: 1.8s;
+}
+
+.kbe2 {
+  animation-delay: 1.46s;
+}
+
+.kbe3 {
+  animation-delay: 1.12s;
+}
+
+@keyframes k-kb-eat {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

@@ -122,12 +122,13 @@ export const DUE_CHOICE_SEED = {
 
 /**
  * シードを localStorage に注入してからアプリを開く。
- * seed=null でシードなし（空の状態）で開く。
+ * seed=null でシードなし（空の状態）で開く。time は既定で T0
  */
 export async function openSeeded(
   page: Page,
   path = "/",
-  seed: object | null = SEED
+  seed: object | null = SEED,
+  time: Date = T0
 ) {
   if (seed) {
     await page.addInitScript(
@@ -140,7 +141,7 @@ export async function openSeeded(
   await page.addInitScript(() => {
     Math.random = () => 0;
   });
-  await openApp(page, T0, path);
+  await openApp(page, time, path);
   // next/font(Noto Sans JP)のロード完了までスクショを撮らない
   await page.evaluate(() => document.fonts.ready);
 }

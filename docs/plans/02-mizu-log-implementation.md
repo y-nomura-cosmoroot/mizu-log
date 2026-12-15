@@ -107,6 +107,7 @@ export interface AppData {
 | 10 | タイミングに通知の概念なし | Android 版だけ、マスタ編集の各タイミングに「🔔 おしらせ」（なし / 時刻 / ◯をのんでから N 時間後）を出す（`timing-reminder-<name>`） | 飲み忘れ通知・12時間アラーム（docs/plans/06、ユーザ要望 2026-12） |
 | 11 | バイタルは みずログの記録だけ | Android 版だけ、せっていの「ヘルスコネクトの値も見る」（`health-toggle`、初期はオフ）をオンにすると、ヘルスコネクトの体温・血圧・脈拍（心拍数）・体重を 🔗 付きで出す。入力画面の「◯時の記録」（`vital-last-<temp\|bp\|pulse\|weight>`、`data-source`）は表示中の日の みずログとヘルスコネクトの新しい方（同じ時刻なら みずログ）で、体の絵もその値。りれき（バイタル）は時間の行に並べる（`health-item`、なおす・けすなし、心拍数は1時間に1つ）。表示だけで、記録・バックアップには入らない | 血圧計・体重計・スマートウォッチの値も並べて見たい（docs/plans/07、ユーザ要望 2026-12） |
 | 12 | 飲水の吹き出しは画面を開いているときだけ | Android 版だけ、最後に水を飲んだ記録から3時間後に「促す」文言で1回だけ通知する（22:00〜6:59 は出さない。通知を押すと今日の飲水量/尿量タブ）。せっていの通知パネルに「水分のおしらせ」のスイッチ（`water-reminder-toggle`、初期はオン、端末ごと） | 開いていなくても水分をとるきっかけにしたい（docs/plans/08、ユーザ要望 2026-12） |
+| 13 | ホームの上に飲み忘れの帯（`med-alert-banner`）と、パネルの上に水分の吹き出し（`intake-advice-bubble`） | ホームのいちばん上に、アプリのアイコンの猫（`pet-row` の `icon-cat`、`data-mood`・`data-event`）が住んでいて、「飲み忘れあり！」と水分の声かけを猫の吹き出しとして話す（testid・文言・出る条件は同じ。2つあるときは飲み忘れから5秒ごとに交互。段の高さは固定で、吹き出しの有無でパネルが動かない）。ふだんは器の水を ぺろぺろ、水分の吹き出しに合わせて キラキラ（ほめる）・「…」（促す）・「〜」（飲みすぎ）。飲水を記録すると ごくごく飲む（飲みすぎのときは キラキラなし）。「のんだ！」で画面の下から器なしの猫のカード（`med-celebration`）が出て カリカリを食べる。Android 版だけ、おしらせの時刻から30分たっても のんでいないと ぐったりする（おしらせなしのタイミングは数えない。のんだら戻る） | 患者さんが自分から水を飲む・くすりを飲み忘れないための はげみ（docs/plans/11、ユーザ要望 2026-12） |
 
 ## ディレクトリ構成とモック→コンポーネント対応
 
@@ -115,7 +116,8 @@ src/
   app/        layout.tsx(robotsメタ+フォント) / page.tsx / robots.ts / globals.css
   components/ AppShell.tsx(タブ+?tab=同期+ハイドレーションゲート) / Header.tsx / CalendarPopup.tsx
               TimeSelector.tsx(3画面共通) / BottomNav.tsx / Toast.tsx
-    home/     HomeTab / TankBackground / IntakePanel(kind='water'|'urine') / MedsAlertBanner / SubtotalBar
+    home/     HomeTab / TankBackground / PetRow(猫+吹き出し) / MedsAlertBubble / IntakeAdviceBubble / IntakePanel(kind='water'|'urine') / SubtotalBar
+    pet/      IconCat(アイコンの猫SVG・動き) / MedCelebration(「のんだ！」のカード)
     input/    InputTab / VitalsCard / BodyFigure(人体SVG, data-fever属性) / StoolMealCard
     meds/     MedsTab / TimingCheckRow / TimingMasterCard / MedicineMasterCard
     history/  HistoryTab / WaterUrineHistory / VitalHistory / MedsHistory / HourAccordionRow

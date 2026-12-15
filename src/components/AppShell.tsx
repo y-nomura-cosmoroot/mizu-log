@@ -17,6 +17,7 @@ import EditSheet from "./sheets/EditSheet";
 import CameraAddMedicineSheet from "./sheets/CameraAddMedicineSheet";
 import DrugNameDatalist from "./meds/DrugNameDatalist";
 import NativeBridge from "./NativeBridge";
+import MedCelebration from "./pet/MedCelebration";
 import styles from "./AppShell.module.css";
 
 /** 日付跨ぎの再計算間隔 */
@@ -51,7 +52,7 @@ export default function AppShell() {
   }, [syncDay]);
 
   // タブを切り替えたら一番上から見せる。前のタブで下まで動かした位置が残ると、
-  // 飲み忘れの帯や助言の吹き出しが上に隠れる。描いた後・画面に出る前に戻す（一瞬ずれて見えないように）
+  // ホームの猫と吹き出しが上に隠れる。描いた後・画面に出る前に戻す（一瞬ずれて見えないように）
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [tab]);
@@ -69,6 +70,7 @@ export default function AppShell() {
           <EditSheet />
           {SHOW_CAMERA_OCR && <CameraAddMedicineSheet />}
           <DrugNameDatalist />
+          <MedCelebration />
           <Toast />
           <BottomNav />
           {/* 戻るボタン・前面復帰（P5 で通知の同期も）。Android ビルドでだけ置く */}

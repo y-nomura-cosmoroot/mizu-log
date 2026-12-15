@@ -1,0 +1,38 @@
+/*
+ * ホームのいちばん上の段（猫＋吹き出し）。吹き出しが 無い・1つ・交互 のどれでも
+ * 下のパネルが動かないよう、高さを固定する（いちばん長い水分の文言が3行でも入る高さ）
+ */
+.row {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 140px;
+  padding: 8px 14px 0 26px;
+}
+
+.cat {
+  flex-shrink: 0;
+  line-height: 0;
+}
+
+.say {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  animation: k-say 0.35s ease both;
+}
+
+/* 吹き出しが出る・入れ替わるとき、猫の方から ふわっと */
+@keyframes k-say {
+  0% {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}

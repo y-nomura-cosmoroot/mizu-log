@@ -8,9 +8,8 @@ import { intakeToastText } from "@/lib/toastText";
 import { useAppStore } from "@/stores/useAppStore";
 import { useUiStore } from "@/stores/useUiStore";
 import type { IntakeKind } from "@/types/records";
-import IntakeAdviceBubble from "./IntakeAdviceBubble";
 import IntakePanel from "./IntakePanel";
-import MedsAlertBanner from "./MedsAlertBanner";
+import PetRow from "./PetRow";
 import SubtotalBar from "./SubtotalBar";
 import TankBackground from "./TankBackground";
 import styles from "./HomeTab.module.css";
@@ -30,6 +29,7 @@ export default function HomeTab() {
   const setCustomWater = useUiStore((s) => s.setCustomWater);
   const setCustomUrine = useUiStore((s) => s.setCustomUrine);
   const showToast = useUiStore((s) => s.showToast);
+  const startPetDrink = useUiStore((s) => s.startPetDrink);
 
   const waterTotal = sumForDay(intakes, "water", viewDate);
   const urineTotal = sumForDay(intakes, "urine", viewDate);
@@ -43,6 +43,8 @@ export default function HomeTab() {
     const now = new Date();
     const minute = targetMinute(viewDate, selHour, now);
     const id = addIntake(kind, ml, viewDate, selHour, minute);
+    // 飲水なら猫が ごくごく飲む（尿量では動かない）
+    if (kind === "water") startPetDrink();
     // 記録する時間がズレたままなら、トーストから直せるようにする
     showToast(
       intakeToastText(kind, ml, selHour, minute),
@@ -56,8 +58,8 @@ export default function HomeTab() {
     <div className={styles.stage}>
       <TankBackground waterTotal={waterTotal} urineTotal={urineTotal} />
 
-      {isToday && unchecked.length > 0 && <MedsAlertBanner unchecked={unchecked} />}
-      {adviceState && <IntakeAdviceBubble state={adviceState} />}
+      {/* 猫が「飲み忘れあり！」と水分の声かけを話す（今日だけ）。段の高さは固定 */}
+      <PetRow advice={adviceState} unchecked={isToday ? unchecked : []} isToday={isToday} />
 
       <div className={styles.panels}>
         <IntakePanel

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openApp } from "./helpers";
+import { openApp, pauseClock, pauseOnHome } from "./helpers";
 
 test.describe("おくすり: マスタ編集・チェック・アラート", () => {
   test("(f-1) マスタ編集: 薬追加・タグON・タイミング追加・並び替え→チェックモードに反映", async ({
@@ -41,6 +41,8 @@ test.describe("おくすり: マスタ編集・チェック・アラート", () 
     page,
   }) => {
     await openApp(page);
+    // ホームの吹き出しは「飲み忘れ」と「水分を」が5秒ごとに入れ替わるので、時計を止めてから見る
+    await pauseOnHome(page);
 
     // homeに飲み忘れバナー
     await expect(page.getByTestId("med-alert-banner")).toBeVisible();
@@ -111,6 +113,8 @@ test.describe("おくすり: マスタ編集・チェック・アラート", () 
     page,
   }) => {
     await openApp(page, undefined, "/?tab=meds");
+    // ホームの吹き出しの入れ替え（5秒ごと）で帯の確認が揺れないよう、時計を止める
+    await pauseClock(page);
 
     // 先に昼をチェックしておく（対象外になった後も ✓ で解除だけできることを確かめる）
     await page.getByTestId("drank-btn-昼").click();

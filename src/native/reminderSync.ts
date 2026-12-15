@@ -372,6 +372,8 @@ function checkMedFromNotification(date: RecordDate, timing: string, time: MedChe
   const minute = time === "now" ? targetMinute(date, hour, now) : time.minute;
   app.toggleMedCheck(date, timing, hour, minute);
   toastWhenVisible(medCheckToastText(timing, hour, minute));
+  // アプリの「のんだ！」と同じく猫のカードを出す（画面が見えてから。見えない間に動き終わらないように）
+  whenVisible(() => useUiStore.getState().startPetMed());
 }
 
 /**
@@ -396,6 +398,8 @@ function handleTap(extra: unknown, actionId: string | undefined) {
       const minute = now.getMinutes();
       useAppStore.getState().addIntake("water", action.ml, getRecordDate(now), hour, minute);
       toastWhenVisible(intakeToastText("water", action.ml, hour, minute));
+      // ホームの＋ボタンと同じく猫が ごくごく飲む
+      whenVisible(() => useUiStore.getState().startPetDrink());
       break;
     }
     case "open-home":

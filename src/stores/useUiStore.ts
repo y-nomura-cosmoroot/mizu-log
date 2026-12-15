@@ -194,6 +194,13 @@ interface UiStore {
   /** せっていの「水分のおしらせ」（端末ごと。localStorage mizu-log.waterReminder） */
   waterReminder: boolean;
   health: HealthState;
+  /**
+   * ホームの猫の「ごくごく飲む」動きの最中なら、始めた時刻（ms）。動き終わると null。
+   * ホームの＋ボタンと、通知の「+◯ml」で始める（key に使うので、続けて押すと頭から）
+   */
+  petDrinkAt: number | null;
+  /** 「のんだ！」の猫のカード（カリカリを食べる）を出している間なら、始めた時刻（ms）。消えると null */
+  petMedAt: number | null;
 
   /** 初回マウント時: URL・現在時刻・端末ごとの設定からUI状態を初期化 */
   init: (now: Date) => void;
@@ -259,6 +266,10 @@ interface UiStore {
   openMedsFromNotification: (date: RecordDate, now: Date) => void;
   /** 水分のおしらせをタップして開いたとき: 今日の「飲水量/尿量」タブを今の時で開く（閉じるものは上と同じ） */
   openHomeFromNotification: (now: Date) => void;
+  /** 飲水を記録したとき: ホームの猫が ごくごく飲む */
+  startPetDrink: () => void;
+  /** 「のんだ！」で記録したとき: 器なしの猫のカードを出す */
+  startPetMed: () => void;
 }
 
 const emptyVitalInput: VitalInput = { temp: "", bpSys: "", bpDia: "", pulse: "", weight: "" };
@@ -266,6 +277,12 @@ const emptyVitalInput: VitalInput = { temp: "", bpSys: "", bpDia: "", pulse: "",
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 let movedTimingTimer: ReturnType<typeof setTimeout> | undefined;
 let movedMedTimer: ReturnType<typeof setTimeout> | undefined;
+let petDrinkTimer: ReturnType<typeof setTimeout> | undefined;
+let petMedTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** 猫の動きの長さ（IconCat.module.css の hg-gulp 2.2s・MedCelebration の k-card 3.4s より少し長く） */
+const PET_DRINK_MS = 2300;
+const PET_MED_MS = 3500;
 
 export const useUiStore = create<UiStore>()((set, get) => ({
   ready: false,
@@ -292,6 +309,8 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   notif: initialNotif,
   waterReminder: true,
   health: initialHealth,
+  petDrinkAt: null,
+  petMedAt: null,
 
   init: (now) => {
     let tab: Tab = "home";
@@ -469,6 +488,16 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   openHomeFromNotification: (now) => {
     set({ ...fromNotification(now, getRecordDate(now)), tab: "home" });
     writeUrl("home", get().histSub);
+  },
+  startPetDrink: () => {
+    clearTimeout(petDrinkTimer);
+    set({ petDrinkAt: Date.now() });
+    petDrinkTimer = setTimeout(() => set({ petDrinkAt: null }), PET_DRINK_MS);
+  },
+  startPetMed: () => {
+    clearTimeout(petMedTimer);
+    set({ petMedAt: Date.now() });
+    petMedTimer = setTimeout(() => set({ petMedAt: null }), PET_MED_MS);
   },
 }));
 

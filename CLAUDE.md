@@ -48,7 +48,7 @@
 ## 主要ディレクトリ
 
 - [src/app/](src/app/) — `layout.tsx`（robotsメタ+Noto Sans JP）・`page.tsx`・`robots.ts`・`globals.css`（**:root デザイントークン + @layer 共通クラス** + keyframes）
-- [src/components/](src/components/) — `AppShell.tsx`（タブ+`?tab=`URL同期+ハイドレーションゲート）と共通UI。配下に `home/` `input/` `meds/` `history/` `sheets/` `settings/`（せっていタブ: 通知パネル・ヘルスコネクト・バックアップ） `health/`（`useHealthVitals`: 表示日のヘルスコネクトの値）。各コンポーネントの隣に `*.module.css`（履歴3兄弟共有の `history/history.module.css` あり）
+- [src/components/](src/components/) — `AppShell.tsx`（タブ+`?tab=`URL同期+ハイドレーションゲート）と共通UI。配下に `home/` `input/` `meds/` `history/` `sheets/` `settings/`（せっていタブ: 通知パネル・ヘルスコネクト・バックアップ） `health/`（`useHealthVitals`: 表示日のヘルスコネクトの値） `pet/`（アイコンの猫 `IconCat`・「のんだ！」のカード `MedCelebration`。[docs/plans/11](docs/plans/11-icon-cat.md)）。各コンポーネントの隣に `*.module.css`（履歴3兄弟共有の `history/history.module.css` あり）
 - [src/lib/](src/lib/) — **Reactに依存しない純粋関数のみ**。`time.ts`（記録日・帯・曜日）・`aggregate.ts`（集計）・`meds.ts`（曜日判定含む）・`migrate.ts`（永続データの移行・正規化）・`health.ts`（ヘルスコネクトの値の変換・新しい方の選択）・`calendar.ts`・`constants.ts`（GOAL_ML=2000, QUICK_AMOUNTS=[50,100,150,200]）
 - [src/stores/](src/stores/) — `useAppStore.ts`（永続データ、zustand persist **v3**。移行は [src/lib/migrate.ts](src/lib/migrate.ts)（純粋関数・Vitest対象）: v1→v2 薬の量 `dose`→`doseAmount`+`doseUnit` 分割、v2→v3 記録日を暦日へ（`recordDate` を `recordedAt` から再導出、`medChecks` の0〜13時を翌暦日へ、移動先が埋まっていれば元の日に据え置き）+ `timings` に `weekdays`。移行前に生エンベロープを `mizu-log.bak.v<旧version>` へ1回退避）・`useUiStore.ts`（非永続UI状態）
 - [src/types/records.ts](src/types/records.ts) — 全データ型

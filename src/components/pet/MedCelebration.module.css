@@ -1,0 +1,37 @@
+/*
+ * トースト（ボトムナビの 100px 上）と重ならないよう、もう一段上に出す。
+ * 中央寄せは Toast と同じく left/right:0 + margin:auto（translateX は出入りの動きに使う）
+ */
+.card {
+  position: fixed;
+  bottom: calc(156px + var(--inset-bottom));
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: fit-content;
+  background: #fff;
+  border-radius: 28px;
+  padding: 8px 18px 4px;
+  box-shadow: 0 8px 24px rgba(20, 60, 100, 0.22);
+  z-index: 40;
+  line-height: 0;
+  pointer-events: none;
+  animation: k-card 3.4s ease both;
+}
+
+/* 下からふわっと出て、猫が食べ終わったら 消える */
+@keyframes k-card {
+  0% {
+    opacity: 0;
+    transform: translateY(50px);
+  }
+  8%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
